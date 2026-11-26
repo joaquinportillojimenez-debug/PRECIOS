@@ -340,7 +340,7 @@ const MESES = ["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov"
 const fdate = iso => { if(!iso) return null; const [y,m,d] = iso.split("-").map(Number); return `${d} ${MESES[m-1]} ${y}`; };
 const fdateLong = iso => { const [y,m,d] = iso.split("-").map(Number);
   return `${d} de ${["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"][m-1]} de ${y}`; };
-const SRC = {lista:"Tu lista", ventas:"Grupo de ventas", wins:"Grupo de Wins", compras:"Grupo de compras", whatsapp:"WhatsApp"};
+const SRC = {lista:"Tu lista", ventas:"Grupo de ventas", wins:"Grupo de Wins", compras:"Grupo de compras", whatsapp:"WhatsApp", propia:"Venta tuya"};
 
 /* Pictogramas por categoría (24×24, trazo) */
 const ICONS = {
