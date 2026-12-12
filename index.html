@@ -205,6 +205,45 @@ dialog::backdrop{background:rgba(8,12,18,.45)}
 .legend i{width:11px;height:11px;border-radius:50%;background:var(--dot);display:inline-block}
 .legend i.ask{background:transparent;box-shadow:inset 0 0 0 2px var(--dot)}
 
+/* ---------- mercado del grupo ---------- */
+.act{display:inline-flex;align-items:center;gap:7px;font-size:.85rem;color:var(--muted)}
+.act svg{width:14px;height:12px;flex:none}
+.act rect{fill:var(--rule)}
+.act.l1 rect:first-child,.act.l2 rect:nth-child(-n+2),.act.l3 rect{fill:var(--ink)}
+.act.l3{color:var(--ink);font-weight:600}
+.wk{position:relative;padding-top:20px}
+.wk .plot{display:flex;align-items:flex-end;gap:4px;height:104px;border-top:1px dashed var(--rule)}
+.wk .col{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;border:0;background:transparent;padding:0;cursor:pointer;min-width:0}
+.wk .bar{display:block;width:100%;max-width:46px;background:var(--dot);border-radius:4px 4px 0 0;transition:opacity .15s}
+.wk .bar.zero{height:2px;background:var(--rule);border-radius:2px;width:calc(100% - 6px)}
+.wk .max{position:absolute;right:0;top:0;font-size:.8rem;color:var(--muted)}
+.wk .xl{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted);margin-top:6px}
+.wk.sel .bar:not(.zero){opacity:.3}
+.wk.sel .col.on .bar{opacity:1}
+.wk .col:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+.wcap{margin:6px 0 0;font-size:.88rem;color:var(--muted);min-height:1.3em}
+.wcap b{color:var(--ink);font-weight:600}
+.mkt{margin-top:26px}
+.mkt h3{font:700 1.3rem var(--cond);margin:0 0 2px}
+.mkt .sum{margin:0 0 12px;color:var(--muted);font-size:.9rem}
+.mkt .sum b{color:var(--ink);font-weight:600}
+details.market{background:var(--tag);border-radius:22px;padding:0;margin-top:18px}
+details.market > summary{list-style:none;cursor:pointer;padding:16px 18px;display:flex;align-items:center;gap:12px;min-height:44px}
+details.market > summary::-webkit-details-marker{display:none}
+details.market > summary h2{font:700 1.45rem/1 var(--cond);margin:0}
+details.market > summary .sum{color:var(--muted);font-size:.88rem;flex:1;min-width:0}
+details.market > summary .chev{width:20px;height:20px;flex:none;color:var(--muted);transition:transform .15s}
+details.market[open] > summary .chev{transform:rotate(180deg)}
+.market .body{padding:0 18px 18px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:8px 28px;align-items:start}
+.market h3{font:600 .95rem var(--body);color:var(--muted);margin:0 0 8px}
+.toplist{list-style:none;margin:0;padding:0}
+.toplist li + li{border-top:1px solid var(--shelf)}
+.toplist button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:baseline;text-align:left;border:0;background:transparent;padding:9px 0;cursor:pointer;min-height:44px}
+.toplist .tn{font:600 1.12rem/1.15 var(--cond);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.toplist .tc{font:700 1.12rem var(--cond);font-variant-numeric:tabular-nums}
+.toplist .act{grid-column:1 / -1}
+@media (max-width:700px){ .market .body{grid-template-columns:1fr;gap:18px} }
+
 .calc{margin-top:24px;border-top:2px solid var(--shelf);padding-top:18px}
 .calc label{display:block;font-weight:600;margin-bottom:8px}
 .calc .row{display:flex;align-items:center;gap:10px}
@@ -225,6 +264,7 @@ dialog::backdrop{background:rgba(8,12,18,.45)}
 .sales td{padding:10px 8px 10px 0;border-bottom:1px solid var(--shelf);vertical-align:top}
 .sales td.p{font:700 1.15rem var(--cond);text-align:right;white-space:nowrap;padding-right:0}
 .sales th.p{text-align:right;padding-right:0}
+.sales th.p + th.p,.sales td.p + td.p{padding-left:16px}
 .sales .note{display:block;color:var(--muted);font-size:.85rem;max-width:34ch}
 
 @media (max-width:600px){
@@ -396,6 +436,7 @@ function median(a){ const s=[...a].sort((x,y)=>x-y), m=s.length>>1; return s.len
 const isExp = s => s.kind === "esperada" || s.kind === "pide";
 function build(){
   CATS = DATA.cats;
+  MK = frame();
   const byP = {};
   DATA.sales.forEach((s,i) => (byP[s.p] = byP[s.p] || []).push({...s, i}));
   PRODUCTS = DATA.products.filter(p => byP[p.id]).map(p => {
@@ -410,8 +451,84 @@ function build(){
       med, min: sp.length ? Math.min(...sp) : null, max: sp.length ? Math.max(...sp) : null,
       expMed, expMin: ep.length ? Math.min(...ep) : null, expMax: ep.length ? Math.max(...ep) : null,
       ref: med != null ? med : expMed, refIsExp: med == null,
-      last: dates.length ? dates[dates.length-1] : null, hay, hayTight: hay.replace(/\s+/g,"") };
+      last: dates.length ? dates[dates.length-1] : null, hay, hayTight: hay.replace(/\s+/g,""),
+      act: activity(sales) };
   });
+}
+
+/* ---------- mercado del grupo: ventas por semana y actividad ----------
+   Todo se cuenta hasta la última actualización de los datos (DATA.updated), no hasta hoy. */
+const DAY = 864e5, WEEKS = 10;
+const toD = iso => { const [y,m,d] = iso.split("-").map(Number); return new Date(Date.UTC(y, m-1, d)); };
+const dShort = dt => `${dt.getUTCDate()} ${MESES[dt.getUTCMonth()]}`;
+let MK = null;
+function frame(){
+  const end = toD(DATA.updated);
+  const ws = new Date(+end - ((end.getUTCDay() + 6) % 7) * DAY);          // lunes de esa semana
+  const start = new Date(+ws - (WEEKS - 1) * 7 * DAY);
+  return { end, start, weeks: Array.from({length: WEEKS}, (_, i) => new Date(+start + i * 7 * DAY)) };
+}
+function weekly(sales){
+  const b = MK.weeks.map(w => ({ w, n: 0, prices: [] }));
+  sales.forEach(s => {
+    if(!s.date) return;
+    const d = toD(s.date); if(d < MK.start || d > MK.end) return;
+    const k = Math.floor((d - MK.start) / (7 * DAY));
+    if(b[k]){ b[k].n++; b[k].prices.push(s.price); }
+  });
+  return b;
+}
+function activity(sales){
+  const age = s => (MK.end - toD(s.date)) / DAY;
+  const dated = sales.filter(s => s.date);
+  const c30 = dated.filter(s => age(s) < 30).length, prev = dated.filter(s => age(s) >= 30 && age(s) < 60).length;
+  return { c30, prev, lvl: c30 >= 6 ? 3 : c30 >= 3 ? 2 : c30 >= 1 ? 1 : 0 };
+}
+const ACT = ["Sin ventas este mes", "Se mueve poco", "Se mueve", "Se mueve mucho"];
+const actHTML = a => `<span class="act l${a.lvl}"><svg viewBox="0 0 14 12" aria-hidden="true"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5.5" y="4" width="3" height="8" rx="1"/><rect x="11" y="0" width="3" height="12" rx="1"/></svg>${ACT[a.lvl]}</span>`;
+function trendTxt(a){
+  const now = `<b>${ventas(a.c30)}</b> en los últimos 30 días`;
+  if(!a.prev) return a.c30 ? `${now}; el mes anterior, ninguna` : `${now}`;
+  const d = a.c30 - a.prev;
+  return `${now}; ${d === 0 ? "igual que" : d > 0 ? `${d} más que` : `${-d} menos que`} el mes anterior (${a.prev})`;
+}
+const CHARTS = {};
+let chartSeq = 0;
+function weeksSVG(b){
+  const id = "wk" + (++chartSeq); CHARTS[id] = b;
+  const max = Math.max(1, ...b.map(x => x.n)), mid = Math.floor(b.length / 2);
+  const cols = b.map((x, i) => `<button class="col" type="button" data-i="${i}" aria-label="${i === b.length - 1 ? "Esta semana" : "Semana del " + dShort(x.w)}: ${x.n ? ventas(x.n) : "sin ventas"}">${
+    x.n ? `<span class="bar" style="height:${(x.n / max * 100).toFixed(1)}%"></span>` : `<span class="bar zero"></span>`}</button>`).join("");
+  return `<div class="wk" id="${id}"><span class="max">${max === 1 ? "1 venta" : max + " ventas"}</span>
+    <div class="plot">${cols}</div>
+    <div class="xl"><span>${dShort(b[0].w)}</span><span>${dShort(b[mid].w)}</span><span>esta semana</span></div></div>
+    <p class="wcap" data-for="${id}">Toca una barra para ver la semana.</p>`;
+}
+function pickWeek(wk, i){
+  const x = CHARTS[wk.id][i], cap = wk.parentNode.querySelector(`.wcap[data-for="${wk.id}"]`);
+  wk.classList.add("sel");
+  wk.querySelectorAll(".col").forEach(el => el.classList.toggle("on", +el.dataset.i === i));
+  const last = i === CHARTS[wk.id].length - 1;
+  cap.innerHTML = `<b>${last ? "Esta semana" : "Semana del " + dShort(x.w)}</b>: ${x.n ? `${ventas(x.n)}, ${x.n === 1 ? "a " + eur(x.prices[0]) : "mediana " + eur(median(x.prices))}` : "sin ventas"}`;
+}
+/* Panel de mercado encima de la lista: para "Todo" o para la categoría elegida. */
+function marketHTML(){
+  const ps = PRODUCTS.filter(p => state.cat === "all" || p.cat === state.cat);
+  const sales = ps.flatMap(p => p.sales);
+  const a = activity(sales), cat = CATS.find(c => c.id === state.cat);
+  const top = ps.filter(p => p.act.c30).sort((x, y) => y.act.c30 - x.act.c30 || y.n - x.n).slice(0, 5);
+  const open = LS.get("precios.mercado") !== "0";
+  return `<details class="market" id="market"${open ? " open" : ""}>
+    <summary><h2>Mercado${cat ? " de " + esc(cat.name) : " del grupo"}</h2>
+      <span class="sum">${ventas(a.c30)} en 30 días</span>
+      <svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+    <div class="body">
+      <div><h3>Ventas por semana en el grupo, hasta el ${fdate(DATA.updated)}</h3>${weeksSVG(weekly(sales))}
+        <p class="wcap">${trendTxt(a)}.</p></div>
+      <div><h3>Lo que más se vende este mes</h3>${top.length
+        ? `<ol class="toplist">${top.map(p => `<li><button type="button" data-id="${p.id}"><span class="tn">${esc(p.name)}</span><span class="tc">${p.act.c30}</span>${actHTML(p.act)}</button></li>`).join("")}</ol>`
+        : `<p class="wcap">Ninguna venta en los últimos 30 días.</p>`}</div>
+    </div></details>`;
 }
 /* Precio máximo de compra: el que cumple a la vez la ganancia mínima y el ROI mínimo.
    Si para eso habría que comprarlo por menos del 30 % de lo que se vende, no compensa. */
@@ -458,7 +575,7 @@ function tagHTML(p){
   const exps = p.exps.length && p.n
     ? `<span class="asks">${p.exps.length === 1 ? `Venta esperada ${eur(p.expMin)}` : p.expMin === p.expMax ? `${p.exps.length} ventas esperadas a ${eur(p.expMin)}` : `${p.exps.length} ventas esperadas, de ${eur(p.expMin)} a ${eur(p.expMax)}`}</span>` : "";
   return `<button class="tag" type="button" data-id="${p.id}">
-    <span class="info"><span class="name">${esc(p.name)}</span><span class="n">${sub}</span>${exps}</span>
+    <span class="info"><span class="name">${esc(p.name)}</span><span class="n">${sub}</span>${exps}${actHTML(p.act)}</span>
     ${stickerHTML(p, "span")}
     ${buyHTML(buyInfo(p.ref), p.refIsExp)}
   </button>`;
@@ -471,7 +588,7 @@ function render(){
       <p>Prueba con menos palabras, por ejemplo solo el modelo. Si es un producto nuevo, aparecerá cuando entren ventas suyas.</p></div>`;
     return;
   }
-  list.innerHTML = CATS.map(c => {
+  list.innerHTML = (state.q ? "" : marketHTML()) + CATS.map(c => {
     const ps = shown.filter(p => p.cat === c.id).sort((a,b) => collator.compare(a.name, b.name));
     if(!ps.length) return "";
     const v = ps.reduce((t,p) => t + p.n, 0), e = ps.reduce((t,p) => t + p.exps.length, 0);
@@ -534,6 +651,7 @@ function openDetail(id){
     <div class="pair">${buyHTML(b, p.refIsExp)}${stickerHTML(p, "div")}</div>
     <p class="hint">${hint}</p>
     ${stripSVG(p)}
+    ${p.n ? `<div class="mkt"><h3>Mercado en el grupo</h3><p class="sum">${actHTML(p.act)}<br>${trendTxt(p.act)}. Datos hasta el ${fdate(DATA.updated)}.</p>${weeksSVG(weekly(p.sales))}</div>` : ""}
     <div class="calc">
       <label for="offer">¿Te lo ofrecen? Pon el precio</label>
       <div class="row"><input id="offer" class="num" type="number" inputmode="numeric" min="0" placeholder="0"><span>€</span></div>
@@ -578,7 +696,15 @@ function wire(){
     render();
   });
   $("#clear").onclick = () => { $("#q").value = ""; state.q = ""; $("#clear").hidden = true; render(); $("#q").focus(); };
-  $("#list").addEventListener("click", e => { const t = e.target.closest(".tag"); if(t) openDetail(t.dataset.id); });
+  $("#list").addEventListener("click", e => {
+    const t = e.target.closest(".tag, .toplist button"); if(t) openDetail(t.dataset.id);
+  });
+  $("#list").addEventListener("toggle", e => {
+    if(e.target.id === "market") LS.set("precios.mercado", e.target.open ? "1" : "0");
+  }, true);
+  document.addEventListener("click", e => {
+    const c = e.target.closest(".wk .col"); if(c) pickWeek(c.closest(".wk"), +c.dataset.i);
+  });
   const PREF_KEYS = {gain:"precios.ganancia", roi:"precios.roi"};
   document.querySelectorAll("[data-pref]").forEach(el => {
     const k = el.dataset.pref; el.value = state[k];
