@@ -41,6 +41,7 @@ header{padding-top:env(safe-area-inset-top)}.detail .copy{gap:22px;margin-top:12
 .chip{display:inline-block;font-size:12px;font-weight:600;border-radius:7px;padding:3px 8px;margin-top:6px;background:#e6efff;color:#2f5fc4}.chip.sold{background:#dcf7ee;color:#0f7359}.chip.part{background:#ffefdd;color:#a85116}.sell{min-height:44px;padding:0 15px;border-radius:12px;background:#f0ecff;color:var(--v);font-size:14px}
 .viewer{background:white;border-radius:22px;width:min(560px,100%);max-height:92dvh;overflow:auto;padding:20px}.viewer img{width:100%;max-height:68dvh;object-fit:contain;border-radius:14px;display:block;margin-top:12px;background:#f6f7fb}.viewer .primary{width:100%;margin-top:14px}
 @media(max-width:700px){.total{padding:24px 22px;margin-bottom:13px}.total .big{font-size:46px}.since{margin-bottom:18px}.mes .mid{font-size:28px;margin:6px 0 12px}.side{gap:4px}.item{gap:11px}.thumb{width:66px;height:66px}.info{font-size:14px;gap:8px;min-height:66px}.info small{font-size:12px}.pr{font-size:15px}.sell{padding:0 12px}.seg button{font-size:13px}}
+@media(max-width:700px){.break.four{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}}
 .steps{margin:0;padding-left:22px;display:grid;gap:14px;line-height:1.45;font-size:15px}.steps a{color:var(--v);font-weight:600;display:inline-block;padding:6px 0}.steps b{font-weight:650}.muted{margin:0;font-size:14px;line-height:1.45;color:#717489}#syncstate{white-space:normal;text-align:right;font-size:14px}#syncstate.bad{color:#bf334c}#syncstate.ok{color:#13896b}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
@@ -109,7 +110,7 @@ function calc(){
   const group=i=>period.filter(r=>r.t===i), total=i=>sum(group(i))
   const cost=sum(group(1),r=>r.n*(rows.find(p=>p.id===r.ref)?.a||0))
   const sold=all.filter(r=>r.t===1), tot=i=>sum(all.filter(r=>r.t===i)), costAll=sum(sold,r=>r.n*(rows.find(p=>p.id===r.ref)?.a||0))
-  return {all,stock,sold,items:all.filter(r=>!r.t),tot,costAll,profitAll:tot(1)-costAll-tot(2),period,group,total,cost,profit:total(1)-cost-total(2),spent:total(0)+total(2),
+  return {all,stock,sold,items:all.filter(r=>!r.t),tot,costAll,profitAll:tot(1)-costAll-tot(2)+tot(4),period,group,total,cost,profit:total(1)-cost-total(2)+total(4),spent:total(0)+total(2),
     cash:sum(rows,r=>r.n*r.a*([1,4].includes(r.t)?1:-1))}
 }
 const amount=a=>hide?'••••':money(a)
@@ -125,18 +126,18 @@ function render(){
   $('add').disabled=!ready
   if(!ready)return
   const c=calc(), lines=Array.from({length:42},(_,i)=>`<path d="M 200 ${290+i*2} C 390 ${210-i*6}, 440 ${18+i*6}, 690 ${-38+i*3}" stroke="white" opacity=".27" fill="none"/>`).join('')
-  const parts=l=>`<div class="break">${l.map(([x,v])=>`<div>${x}<b>${amount(v)}</b></div>`).join('')}</div>`
+  const parts=l=>`<div class="break${l.length>3?' four':''}">${l.map(([x,v])=>`<div>${x}<b>${amount(v)}</b></div>`).join('')}</div>`
   const monthTitle=m=>new Date(m+'-01T12:00').toLocaleString('es-ES',{month:'long',year:'numeric'}).replace(' de ',' ')
   const first=c.all.at(-1)?.date.slice(0,7)
   const head=page?'':`<section class="hero total"><svg viewBox="0 0 640 250" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
 <div class="line">${icon('trending-up',21)}Beneficio total<button data-hide aria-label="Ocultar o mostrar importes">${icon(hide?'eye-off':'eye',18)}</button></div>
-<div class="big">${amount(c.profitAll)}</div><div class="since">${first?'Desde '+monthTitle(first):'Todavía sin movimientos'}</div>${parts([['Ventas',c.tot(1)],['Coste vendido',c.costAll],['Gastos',c.tot(2)]])}</section>
+<div class="big">${amount(c.profitAll)}</div><div class="since">${first?'Desde '+monthTitle(first):'Todavía sin movimientos'}</div>${parts([['Ventas',c.tot(1)],['Coste vendido',c.costAll],['Gastos',c.tot(2)],...(c.tot(4)?[['Aportaciones',c.tot(4)]]:[])])}</section>
 <div class="grid"><section class="mes"><div class="line"><span>Beneficio de ${monthTitle(month)}</span><span class="step"><button data-step="-1" aria-label="Mes anterior">${icon('left')}</button><button data-step="1" aria-label="Mes siguiente"${month>=today().slice(0,7)?' disabled':''}>${icon('right')}</button></span></div>
-<div class="mid">${amount(c.profit)}</div>${parts([['Ventas',c.total(1)],['Coste vendido',c.cost],['Gastos',c.total(2)]])}</section>
+<div class="mid">${amount(c.profit)}</div>${parts([['Ventas',c.total(1)],['Coste vendido',c.cost],['Gastos',c.total(2)],...(c.total(4)?[['Aportaciones',c.total(4)]]:[])])}</section>
 <section class="stats">${[['Compras',0],['Otros gastos',2],['Retiradas',3]].map(([x,i])=>{const n=c.group(i).length;return `<button data-nav="2" data-filter="${i}">${badge(i)}<div>${x}<small>${n} ${n===1?'registro':'registros'}</small></div><b>${amount(c.total(i))}</b></button>`}).join('')}</section></div>
 <div class="actions">${['Añadir stock','Registrar venta','Anotar gasto','Retirar dinero'].map((x,i)=>`<button data-add="${i}">${badge(i===0?4:i)}${x}</button>`).join('')}</div>`
   const tools=!page?'':`${page===1?`<div class="seg" role="group" aria-label="Qué artículos ver">${[['En stock',c.stock],['Vendidos',c.sold],['Todos',c.items]].map(([x,l],i)=>`<button data-view="${i}" class="${view===i?'sel':''}" aria-pressed="${view===i}">${x}<i>${l.length}</i></button>`).join('')}</div>`:''}<div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar" aria-label="Buscar" value="${esc(query)}"></label>${page===2?`<select id="filter" aria-label="Tipo de movimiento"><option value="-1">Todos</option>${types.map((x,i)=>`<option value="${i}"${filter===i?' selected':''}>${x}</option>`).join('')}</select>`:''}</div>`
-  const detail=page?'':`<section class="detail"><h2>Tu negocio</h2><button data-nav="1">${icon('layers',18)}Stock actual<b>${sum(c.stock,p=>left(rows,p))} uds.</b></button><div>Valor de compra<b>${amount(sum(c.stock,p=>p.a*left(rows,p)))}</b></div><div>Gastado este mes<b>${amount(c.spent)}</b></div><div>Caja acumulada<b>${amount(c.cash)}</b></div><small>La caja incluye aportaciones y retiradas. El gasto mensual suma compras y otros gastos.</small><button id="sync" style="border-top:1px solid #ececf4">${icon('refresh',18)}Sincronización<b id="syncstate"></b></button><div class="copy" style="justify-content:start"><button class="link" id="export">Guardar copia</button><button class="link" id="import">Recuperar copia</button></div></section>`
+  const detail=page?'':`<section class="detail"><h2>Tu negocio</h2><button data-nav="1">${icon('layers',18)}Stock actual<b>${sum(c.stock,p=>left(rows,p))} uds.</b></button><div>Valor de compra<b>${amount(sum(c.stock,p=>p.a*left(rows,p)))}</b></div><div>Gastado este mes<b>${amount(c.spent)}</b></div><div>Caja acumulada<b>${amount(c.cash)}</b></div><small>El beneficio y la caja incluyen las aportaciones. Las retiradas solo bajan la caja. El gasto mensual suma compras y otros gastos.</small><button id="sync" style="border-top:1px solid #ececf4">${icon('refresh',18)}Sincronización<b id="syncstate"></b></button><div class="copy" style="justify-content:start"><button class="link" id="export">Guardar copia</button><button class="link" id="import">Recuperar copia</button></div></section>`
   $('view').innerHTML=`${head}<div class="${page?'':'grid lower'}"><section class="records"><div class="heading"><h2>${['Últimos movimientos','Artículos','Historial del mes'][page]}</h2>${page?'':'<button class="link" data-nav="2">Ver todos</button>'}</div>${tools}<div id="list"></div></section>${detail}</div>`
   renderList(c);showSync()
 }
