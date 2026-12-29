@@ -81,6 +81,14 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:14px;font-weig
 @media(max-width:700px){nav{align-items:center}nav button{flex:1 1 0;padding:7px 2px}nav .plus{padding:0}nav .plus span{width:52px;height:52px}.selbar{bottom:calc(92px + env(safe-area-inset-bottom))}button.avatar{width:36px;height:36px;margin-left:4px}.side{gap:0}main{padding-bottom:calc(120px + env(safe-area-inset-bottom))!important}main.picking{padding-bottom:200px!important}.kids{margin-left:8px;padding-left:10px}.tools.wrapit select{padding-left:9px}}
 .btns+section{margin-top:16px}.btns.three{display:grid;grid-template-columns:repeat(3,auto)}.btns.three button{padding:0 10px;gap:7px}.selbar .go,.selbar small{white-space:nowrap}.selbar button{padding:0 12px}
 @media(max-width:380px){.btns.three button svg{display:none}}
+/* Margen de la barra, situación del artículo y deslizar */
+@media(max-width:700px){nav{padding:8px max(12px,env(safe-area-inset-right)) max(env(safe-area-inset-bottom),9px) max(12px,env(safe-area-inset-left));gap:4px}}
+.chip{background:#ececf2;color:#55586e}.chip.way{background:#efe5ff;color:#7431c9}.chip.held{background:#e0ebff;color:#1f5bd0}.tags{display:flex;flex-wrap:wrap;gap:0 6px}
+.sell.got{background:#efe5ff;color:#7431c9}.records .chips{margin:0 0 6px;gap:6px}.records .chips button{padding:0 10px;font-size:13px;gap:7px}
+.swipe{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.swipe img{-webkit-user-drag:none}.swipe>.item{position:relative;background:white}
+.swipe+.swipe,.fam+.swipe,.swipe+.fam{border-top:1px solid #ececf4}
+.under{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:18px;border-radius:14px;color:white;font-size:15px;font-weight:600;background:#7fbfa9;visibility:hidden;transition:background .15s}.under.way{background:#b796e4}.under svg{transition:transform .15s}
+.swiping>.under{visibility:visible}.full>.under{background:#13896b}.full>.under.way{background:#7431c9}.full>.under svg{transform:scale(1.3)}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" /></symbol>
@@ -129,7 +137,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:14px;font-weig
 //   o: detalles opcionales, f: ids de las fotos, raw: ficha original importada}
 // Tipos: 0 compra, 1 venta, 2 gasto, 3 retirada, 4 aportación, 5 traspaso, 6 saldo inicial o corregido, 7 me prestan, 8 devuelvo, 9 gasto recurrente (plantilla), 10 perfil
 // En «o»: pago {rev,wal,efe} = de dónde sale o dónde entra el dinero. Sin «pago», el movimiento no toca la cartera (así están todos los anteriores a ella).
-//   compra: padre (subartículo de esa compra), precio (al que se quiere vender) · venta: lote (las ventas del mismo lote comparten este id; el pago va en la primera)
+//   compra: padre (subartículo de esa compra), precio (al que se quiere vender), situacion ('camino'|'reservado'; sin ella, está en casa) · venta: lote (las ventas del mismo lote comparten este id; el pago va en la primera)
 //   gasto: rec y mes (cobro de un recurrente) · traspaso: desde, hacia · saldo: cta, d (diferencia con signo)
 //   recurrente: modo 'variable'|'fijo', dia, inicio, cta, off (día en que se pausó), saltos [meses que no se cobran]
 const types=['Compra','Venta','Gasto','Retirada','Aportación','Traspaso','Saldo corregido','Préstamo','Devolución','Recurrente','Perfil']
@@ -161,6 +169,7 @@ const parent=r=>r.t===0&&r.o.padre?rows.find(p=>p.id===r.o.padre&&p.t===0):undef
 const kids=id=>rows.filter(r=>r.t===0&&r.o.padre===id).sort((a,b)=>b.c-a.c)
 const monthTitle=m=>new Date(m+'-01T12:00').toLocaleString('es-ES',{month:'long',year:'numeric'}).replace(' de ',' ')
 const cap=s=>s[0].toUpperCase()+s.slice(1)
+const WHERE=[['casa','En casa'],['camino','En camino'],['reservado','Reservado']], where=p=>['camino','reservado'].includes(p?.o.situacion)?p.o.situacion:'casa'
 const day=d=>esc(d.split('-').reverse().join('/'))
 
 // Cartera: lo que mueve cada movimiento en cada sitio
@@ -217,7 +226,7 @@ function autoFixed(){
 }
 
 // ---------- Estado ----------
-let rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, hmonth='', query='', edit=null, busy=false, view=0, picFor=null, sel=null, submit=null, shown=15 // view: 0 en stock, 1 vendidos, 2 todos
+let rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, hmonth='', query='', edit=null, busy=false, view=0, picFor=null, sel=null, submit=null, shown=15, spot='', drag=null, late=false // view: 0 en stock, 1 vendidos, 2 todos
 
 function calc(){
   const all=rows.filter(r=>r.t<9).sort(newest)
@@ -248,7 +257,7 @@ function render(){
   showSync()
 }
 const typing=()=>['q','filter','hmonth','mq'].includes(document.activeElement?.id)
-function softRender(){if(!typing()){if(page===4)drawHead();else render()}else if(page===1)renderItems();else if(page===2)renderHistory()}
+function softRender(){if(drag){late=true;return}if(!typing()){if(page===4)drawHead();else render()}else if(page===1)renderItems();else if(page===2)renderHistory()}
 const parts=l=>`<div class="break${l.length>3?' four':''}">${l.map(([x,v])=>`<div>${x}<b>${amount(v)}</b></div>`).join('')}</div>`
 const empty=(t,b='')=>`<div class="empty"><span>${icon('inbox',27)}</span><b>${t}</b>${b}</div>`
 const eye=()=>`<button data-hide aria-label="Ocultar o mostrar importes">${icon(hide?'eye-off':'eye',18)}</button>`
@@ -283,7 +292,7 @@ const gain=v=>`<small class="${v<0?'loss':'gain'}">${hide?'••••':(v>0?'+
 function stockPage(){
   const c=calc()
   return `<div class="seg" role="group" aria-label="Qué artículos ver">${[['En stock',c.stock],['Vendidos',c.sold],['Todos',c.items]].map(([x,l],i)=>`<button data-view="${i}" class="${view===i?'sel':''}" aria-pressed="${view===i}">${x}<i>${l.length}</i></button>`).join('')}</div>
-<section class="records gap"><div class="heading"><h2>Artículos</h2>${view===0&&c.stock.length&&!sel?`<button class="soft" data-do="pick">${icon('layers',17)}Vender lote</button>`:''}</div><div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar por nombre o nota" aria-label="Buscar" value="${esc(query)}"></label></div><div id="list"></div></section><div id="selbar"></div>`
+<section class="records gap"><div class="heading"><h2>Artículos</h2>${view===0&&c.stock.length&&!sel?`<button class="soft" data-do="pick">${icon('layers',17)}Vender lote</button>`:''}</div><div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar por nombre o nota" aria-label="Buscar" value="${esc(query)}"></label></div>${view===0?`<div class="chips" role="group" aria-label="Situación">${[['','Todo'],...WHERE].map(([k,x])=>`<button data-spot="${k}" aria-pressed="${spot===k}">${x} <i>${c.stock.filter(p=>!k||where(p)===k).length}</i></button>`).join('')}</div>`:''}<div id="list"></div></section><div id="selbar"></div>`
 }
 // Una ficha con foto. En «Vendidos» r es la venta; en las otras dos vistas, la compra.
 function item(r,inside){
@@ -291,13 +300,15 @@ function item(r,inside){
   const sales=r.t===1?[r]:rows.filter(x=>x.t===1&&x.ref===r.id), n=sum(sales,x=>x.n), got=sum(sales), uds=k=>k>1?` × ${k}`:''
   const photo=!p?badge(1):src?`<button class="thumb" data-see="${esc(p.id)}" aria-label="Ver foto de ${esc(display(r))}"><img src="${esc(src)}" alt="" decoding="async"></button>`:`<button class="thumb no" data-pic="${esc(p.id)}" aria-label="Poner foto a ${esc(display(r))}">${icon('camera',inside?18:21)}Foto</button>`
   const chip=view!==2?(l>1?`<span class="chip">${l} uds.</span>`:''):!n?`<span class="chip">En stock${uds(l)}</span>`:l?`<span class="chip part">Quedan ${l} de ${r.n}</span>`:`<span class="chip sold">Vendido${uds(n)}</span>`
+  const at=where(p), state=l&&at!=='casa'?`<span class="chip ${at==='camino'?'way':'held'}">${at==='camino'?'En camino':'Reservado'}</span>`:''
   const buy=p?`<small>${p.o.padre?`Subartículo, 0 €${!inside&&up?` · venía con ${esc(up.name)}`:''}`:`Compra ${amount(p.a)}${p.n>1?'/ud.':''} · ${day(p.date)}`}</small>`:''
   const ask=p?.o.precio&&l?`<small>Lo vendes a ${amount(p.o.precio)}</small>`:''
   const sale=n&&view?`<small>Venta ${amount(got/n)}${n>1?'/ud.':''}${sales.some(x=>x.o.lote)?' en lote':''} · ${day(sales.map(x=>x.date).sort().at(-1))}</small>`:''
   const note=p?.o.nota?`<span class="nt">${esc(p.o.nota)}</span>`:''
   const pen=p?`<button class="icb${p.o.nota?' on':''}" data-note="${esc(p.id)}" aria-label="${p.o.nota?'Editar':'Escribir'} nota de ${esc(p.name)}">${icon('pencil',18)}</button>`:''
-  if(sel&&view===0)return `<div class="item"><button class="info" data-tick="${esc(r.id)}" aria-pressed="${sel.has(r.id)}" style="justify-content:start"><span class="tick" aria-pressed="${sel.has(r.id)}" style="display:grid;place-items:center">${icon('check',17)}</span>${src?`<span class="thumb"><img src="${esc(src)}" alt=""></span>`:''}<span class="tx">${esc(p.name)}${buy}${chip}</span></button></div>`
-  return `<div class="item">${photo}<button class="info" data-open="${esc(r.id)}"><span class="tx">${esc(display(r))}${r.t?uds(r.n):''}${buy}${ask}${sale}${note}${chip}</span>${n&&view?`<span class="pr">${amount(got)}${gain(got-sum(sales,costOf))}</span>`:''}</button><span class="side2">${pen}${view===0?`<button class="sell" data-add="1" data-ref="${esc(r.id)}">Vender</button>`:''}</span></div>`
+  if(sel&&view===0)return `<div class="item"><button class="info" data-tick="${esc(r.id)}" aria-pressed="${sel.has(r.id)}" style="justify-content:start"><span class="tick" aria-pressed="${sel.has(r.id)}" style="display:grid;place-items:center">${icon('check',17)}</span>${src?`<span class="thumb"><img src="${esc(src)}" alt=""></span>`:''}<span class="tx">${esc(p.name)}${buy}<span class="tags">${state}${chip}</span></span></button></div>`
+  const html=`<div class="item">${photo}<button class="info" data-open="${esc(r.id)}"><span class="tx">${esc(display(r))}${r.t?uds(r.n):''}${buy}${ask}${sale}${note}<span class="tags">${state}${chip}</span></span>${n&&view?`<span class="pr">${amount(got)}${gain(got-sum(sales,costOf))}</span>`:''}</button><span class="side2">${pen}${view===0?at==='camino'?`<button class="sell got" data-got="${esc(r.id)}">Ha llegado</button>`:`<button class="sell" data-add="1" data-ref="${esc(r.id)}">Vender</button>`:''}</span></div>`
+  return view?html:`<div class="swipe" data-sw="${esc(r.id)}"><div class="under${at==='camino'?' way':''}" aria-hidden="true">${at==='camino'?'Ya en casa':'Vendido'}${icon(at==='camino'?'home':'check',22)}</div>${html}</div>`
 }
 function lotItem(g){
   return `<div class="fam"><div class="item"><span class="thumb no" style="display:grid;place-items:center">${icon('layers',24)}</span><button class="info" data-open="${esc(g[0].id)}"><span class="tx">Lote de ${g.length}<small>${day(g[0].date)} · costó ${amount(sum(g,costOf))}</small></span><span class="pr">${amount(sum(g))}${gain(sum(g)-sum(g,costOf))}</span></button></div><div class="kids">${g.map(r=>{const p=get(r.ref);return `<div class="linked">${pic(r)?`<span class="thumb"><img src="${esc(pic(r))}" alt=""></span>`:''}<span>${esc(display(r))}${p?.o.nota?`<span class="nt">${esc(p.o.nota)}</span>`:''}</span><b>${amount(costOf(r))}</b><button class="icb${p?.o.nota?' on':''}" data-note="${esc(r.ref)}" aria-label="Nota de ${esc(display(r))}">${icon('pencil',17)}</button></div>`}).join('')}</div></div>`
@@ -310,14 +321,14 @@ function renderItems(){
     html=list.length?`<p class="sumline"><span>Vendido <b>${amount(sum(list))}</b></span><span>Ganado, sin contar gastos <b>${amount(sum(list)-sum(list,costOf))}</b></span></p>`:''
     for(const r of list){const l=r.o.lote;if(!l)html+=item(r);else if(!done.has(l)){done.add(l);html+=lotItem(c.sold.filter(x=>x.o.lote===l))}}
   }else{
-    const base=[c.stock,,c.items][view], inBase=new Set(base.map(r=>r.id)), up=r=>{const p=parent(r);return p&&inBase.has(p.id)?p:null}
+    const base=[c.stock.filter(p=>!spot||where(p)===spot),,c.items][view], inBase=new Set(base.map(r=>r.id)), up=r=>{const p=parent(r);return p&&inBase.has(p.id)?p:null}
     for(const r of base.filter(r=>!up(r))){
       const k=kids(r.id).filter(x=>inBase.has(x.id)), show=hit(r)?k:k.filter(hit)
       if(!hit(r)&&!show.length)continue
       html+=show.length?`<div class="fam">${item(r)}<div class="kids">${show.map(x=>item(x,true)).join('')}</div></div>`:item(r)
     }
   }
-  $('list').innerHTML=html||empty(query?'Sin resultados':['No hay productos en stock','Todavía no has vendido nada','Todavía no hay artículos'][view],'<button class="link" data-add="0">+ Añadir compra</button>')
+  $('list').innerHTML=html||empty(query||(view===0&&spot)?'No hay nada aquí':['No hay productos en stock','Todavía no has vendido nada','Todavía no hay artículos'][view],'<button class="link" data-add="0">+ Añadir compra</button>')
   $('selbar').innerHTML=sel&&view===0?`<div class="selbar"><span>${sel.size?`${sel.size} ${sel.size===1?'elegido':'elegidos'}<small>Costaron ${amount(sum([...sel].map(get).filter(Boolean),p=>p.a))}</small>`:'Elige 2 o más'}</span><button data-do="unpick">Cancelar</button><button class="go" data-do="lot"${sel.size<2?' disabled':''}>Vender juntos</button></div>`:''
 }
 
@@ -345,7 +356,7 @@ function walletPage(){
 ${w.owe.length?`<section class="records"><h2>Dinero prestado</h2>${w.owe.map(o=>`<div class="row act"><button data-pay-back="${esc(o.name)}">${badge(7)}<div>${esc(o.name)}<small>Te queda por devolver</small></div><b>${amount(o.v)}</b></button><button class="soft" data-pay-back="${esc(o.name)}">Devolver</button></div>`).join('')}</section>`:''}
 <section class="records" style="margin-bottom:30px"><h2>Entradas y salidas</h2>${L.slice(0,shown).map(move).join('')||'<p class="muted" style="margin-top:10px">Aquí verás cada euro que entra y sale desde que pongas tus saldos.</p>'}${L.length>shown?'<button class="link" data-do="older" style="min-height:44px">Ver más</button>':''}</section>`
 }
-function nav(i,f=-1,m=''){page=i;view=0;filter=f;hmonth=m;query='';sel=null;shown=15;render();scrollTo(0,0);if(i===4)openMarket()}
+function nav(i,f=-1,m=''){page=i;view=0;filter=f;hmonth=m;query='';spot='';sel=null;shown=15;render();scrollTo(0,0);if(i===4)openMarket()}
 function note(t){$('note').textContent=t;$('note').hidden=!t}
 
 // ---------- Ventanas y guardado ----------
@@ -442,7 +453,8 @@ ${sub?`<p class="muted">Subartículo${parent(e)?` de <b>${esc(parent(e).name)}</
 ${t<2?`<label>Unidades<input id="f-n" type="number" inputmode="numeric" min="1" max="99999" value="${e.n||''}"></label>`:''}</div>`}
 ${sub?'':`<div id="pay"></div>`}
 <label>${rec?'Primer cobro':'Fecha'}<input id="f-date" type="date"${rec?` min="${today().slice(0,7)}-01"`:` max="${today()}"`} value="${esc(e.date)}"></label>${rec?`<p class="hint" id="dayhint" style="margin-top:-8px"></p>`:''}
-${t===0?`<div class="pics" id="pics"></div>
+${t===0?`<fieldset><legend>¿Dónde está?</legend><div class="ops" id="spots">${WHERE.map(([k,x])=>`<button type="button" data-where="${k}" aria-pressed="${where(e)===k}">${x}</button>`).join('')}</div></fieldset>
+<div class="pics" id="pics"></div>
 <label>Lo vendes a (€${e.n>1?'/ud.':''}, opcional)<input id="f-ask" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(e.ask)}"></label>
 <label>Nota<textarea data-o="nota" rows="2" placeholder="Ej. viene sin cargador">${esc(e.o.nota)}</textarea></label>
 ${sub?'':`<fieldset><legend>${mine.length?'Subartículos':'¿Incluye algún subartículo?'}</legend>${mine.map(k=>`<button type="button" class="linked" data-open="${esc(k.id)}">${pic(k)?`<span class="thumb"><img src="${esc(pic(k))}" alt=""></span>`:''}<span>${esc(k.name)}</span><b>${left(rows,k)>0?'En stock':'Vendido'}</b></button>`).join('')}<div id="subs"></div></fieldset>`}`:''}
@@ -471,12 +483,18 @@ async function saveOne(){
   const id=r.id||crypto.randomUUID(), put=[{...r,id,a,name,o,ref:t===1?r.ref:''}]
   subs.map(s=>({name:s.name.trim(),ask:s.ask.trim()})).filter(s=>s.name||s.ask).forEach((s,i)=>{
     if(!s.name)no('Escribe el nombre del subartículo');const p=s.ask?amountOf(s.ask,true):0
-    put.push(fresh({name:s.name,date:r.date,c:(r.c||Date.now())-1-i-kids(id).length,o:{padre:id,...(p?{precio:p}:{})}}))
+    put.push(fresh({name:s.name,date:r.date,c:(r.c||Date.now())-1-i-kids(id).length,o:{padre:id,...(o.situacion==='camino'?{situacion:'camino'}:{}),...(p?{precio:p}:{})}}))
   })
-  if(was&&t===0&&was.date!==r.date)for(const k of kids(id))if(k.date===was.date)put.push({...k,date:r.date})
+  if(was&&t===0)for(const k of kids(id)){ // la fecha y la llegada del principal arrastran a sus subartículos
+    let x=k;if(was.date!==r.date&&k.date===was.date)x={...x,date:r.date}
+    if(where(was)==='camino'&&where({o})!=='camino'&&where(k)==='camino')x=atHome(x)
+    if(x!==k)put.push(x)
+  }
   if(!was){month=r.date.slice(0,7)}
   await save(put,{was:was?[was]:[],photos})
 }
+const atHome=p=>{const {situacion,...o}=p.o;return {...p,o}}
+const arrive=id=>{const p=get(id);if(p)return save([p,...kids(id).filter(k=>where(k)==='camino')].map(atHome),{was:[p]})}
 const removeOne=()=>save([],{del:[edit.was.id],was:[edit.was]})
 
 // ---------- Gastos recurrentes ----------
@@ -614,6 +632,9 @@ document.addEventListener('click',ev=>{
   else if(d.open!==undefined)open(d.open)
   else if(d.view!==undefined){view=+d.view;sel=null;render()}
   else if(d.step){month=addMonth(month,+d.step);render()}
+  else if(d.spot!==undefined){spot=d.spot;const x=b.parentNode.scrollLeft;render();document.querySelector('.chips').scrollLeft=x}
+  else if(d.got!==undefined)run(()=>arrive(d.got))
+  else if(d.where){if(d.where==='casa')delete edit.o.situacion;else edit.o.situacion=d.where;$('spots').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
   else if(d.tick!==undefined){sel.has(d.tick)?sel.delete(d.tick):sel.add(d.tick);renderItems()}
   else if(d.note!==undefined)noteForm(d.note)
   else if(d.again!==undefined)repeatForm(d.again)
@@ -643,6 +664,41 @@ document.addEventListener('click',ev=>{
   else marketClick(b)
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy)close()})
+// Deslizar a la izquierda en Stock: lo que está en camino pasa a casa; lo demás abre la venta
+let swiped=0
+const slide=(el,x,ms)=>{el.style.transition=ms?`transform ${ms}ms cubic-bezier(.2,.8,.3,1)`:'none';el.style.transform=x?`translateX(${x}px)`:''}
+document.addEventListener('pointerdown',e=>{
+  const box=e.target.closest?.('.swipe');if(!box||drag||busy||e.button||!e.isPrimary)return
+  drag={box,el:box.querySelector('.item'),id:box.dataset.sw,p:e.pointerId,x:e.clientX,y:e.clientY,w:box.offsetWidth,on:false,dx:0}
+})
+document.addEventListener('pointermove',e=>{
+  const d=drag;if(!d||d.done||e.pointerId!==d.p)return
+  const x=e.clientX-d.x, y=e.clientY-d.y
+  if(!d.on){
+    if(Math.abs(x)<8&&Math.abs(y)<8)return
+    if(x>0||Math.abs(y)>Math.abs(x))return endDrag()
+    d.on=true;d.box.classList.add('swiping');try{d.box.setPointerCapture(d.p)}catch{}
+  }
+  d.dx=Math.min(0,x);slide(d.el,d.dx);d.box.classList.toggle('full',-d.dx>d.w*.55)
+})
+function endDrag(){drag=null;if(late){late=false;softRender()}}
+const wait=ms=>new Promise(r=>setTimeout(r,ms))
+async function drop(e,cancel){
+  const d=drag;if(!d||d.done||e.pointerId!==d.p)return
+  if(!d.on)return endDrag()
+  d.done=true;swiped=Date.now()
+  const go=!cancel&&-d.dx>d.w*.55, back=async()=>{slide(d.el,0,260);await wait(260);d.box.classList.remove('swiping','full')}
+  if(go){
+    slide(d.el,-d.w,200);await wait(230)
+    if(where(get(d.id))==='camino'){endDrag();await run(()=>arrive(d.id));if(d.box.isConnected)await back();return}
+    add(1,d.id)
+  }
+  await back();endDrag()
+}
+document.addEventListener('pointerup',e=>drop(e))
+document.addEventListener('pointercancel',e=>drop(e,true))
+document.addEventListener('click',e=>{if(Date.now()-swiped<350&&e.target.closest('.swipe')){e.stopPropagation();e.preventDefault()}},true)
+document.addEventListener('dragstart',e=>{if(e.target.closest?.('.swipe'))e.preventDefault()})
 document.addEventListener('input',({target:t})=>{
   if(t.id==='q'){query=t.value;page===1?renderItems():renderHistory()}
   else if(t.id==='filter'){filter=+t.value;renderHistory()}
