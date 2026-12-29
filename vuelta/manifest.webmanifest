@@ -1,0 +1,17 @@
+{
+ "name": "Vuelta",
+ "short_name": "Vuelta",
+ "lang": "es",
+ "start_url": "./",
+ "scope": "./",
+ "display": "standalone",
+ "background_color": "#f6f7fb",
+ "theme_color": "#ffffff",
+ "icons": [
+  {
+   "src": "icon.png",
+   "sizes": "512x512",
+   "type": "image/png"
+  }
+ ]
+}
