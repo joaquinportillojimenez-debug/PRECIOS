@@ -419,7 +419,7 @@ async function save(put,{del=[],was=[],photos={}}={}){
   const buys=new Set([...put.flatMap(r=>r.t===1?[r.ref]:r.t===0?[r.id]:[]),...del])
   for(const s of next.filter(r=>r.t===1&&buys.has(r.ref))){
     const p=next.find(r=>r.id===s.ref&&r.t===0)
-    if(!p)no('Esta compra tiene ventas. Elimina primero sus ventas.')
+    if(!p)no('Este artículo tiene una venta que acaba de llegar de otro dispositivo. Vuelve a abrirlo.')
     if(left(next,p)<0||p.date>s.date)no('Revisa el stock y la fecha de compra: no puedes vender más unidades de las que hay ni antes de comprarlas.')
   }
   if(put.some(r=>r.t===7||r.t===8)||was.some(r=>r.t===7||r.t===8))for(const o of wallet(next).owe)if(o.v<0)no(`Has devuelto a ${o.name} más de lo que te prestó. Revisa el importe.`)
@@ -487,7 +487,7 @@ ${t===0?`<fieldset><legend>¿Dónde está?</legend><div class="ops" id="spots">$
 ${sub?'':`<fieldset><legend>${mine.length?'Subartículos':'¿Incluye algún subartículo?'}</legend>${mine.map(k=>`<button type="button" class="linked" data-open="${esc(k.id)}">${pic(k)?`<span class="thumb"><img src="${esc(pic(k))}" alt=""></span>`:''}<span>${esc(k.name)}</span><b>${left(rows,k)>0?'En stock':'Vendido'}</b></button>`).join('')}<div id="subs"></div></fieldset>`}`:''}
 ${more[t].length&&!rec?`<details${keys?' open':''}><summary>Más detalles</summary><div class="more">${more[t].map(([k,l,kind])=>kind==='check'?`<label class="check"><input type="checkbox" data-o="${k}"${e.o[k]?' checked':''}>${l}</label>`:`<label>${l}${kind==='area'?`<textarea data-o="${k}" rows="3">${esc(e.o[k])}</textarea>`:`<input data-o="${k}" type="${kind||'text'}" autocomplete="off" value="${esc(e.o[k])}">`}</label>`).join('')}</div></details>`:''}`
   const title=e.id?sub?'Editar subartículo':'Editar '+types[t].toLowerCase():rec?'Nuevo gasto recurrente':['Nueva compra','Nueva venta','Nuevo gasto','Retirar dinero','Nueva aportación'][t]
-  modal(title,html,rec?saveRec:saveOne,rec?'Guardar recurrente':'Guardar '+types[t].toLowerCase(),e.id?erase('Eliminar',mine.length?'¿Seguro? Sus subartículos se quedarán sueltos en el stock':'¿Seguro? Toca otra vez para eliminar'):'')
+  modal(title,html,rec?saveRec:saveOne,rec?'Guardar recurrente':'Guardar '+types[t].toLowerCase(),e.id?erase(t===1?'Eliminar venta':'Eliminar',t===1?'¿Seguro? El artículo vuelve al stock':'¿Seguro? '+([t===0&&salesOf(e.id).length?'Se borra también su venta.':'',mine.length?'Sus subartículos se quedan.':''].filter(Boolean).join(' ')||'Toca otra vez para eliminar')):'')
   drawPay();drawPics();drawSubs();drawDay()
 }
 function drawSubs(){
@@ -522,7 +522,13 @@ async function saveOne(){
 }
 const atHome=p=>{const {situacion,...o}=p.o;return {...p,o}}
 const arrive=id=>{const p=get(id);if(p)return save([p,...kids(id).filter(k=>where(k)==='camino')].map(atHome),{was:[p]})}
-const removeOne=()=>save([],{del:[edit.was.id],was:[edit.was]})
+// Borrar una compra borra también sus ventas. Si alguna va en un lote no, porque su precio es de todos los artículos del lote.
+const salesOf=id=>rows.filter(r=>r.t===1&&r.ref===id)
+function removeOne(){
+  const l=[edit.was,...(edit.was.t===0?salesOf(edit.was.id):[])]
+  if(edit.was.t===0&&l.some(r=>r.o.lote))no('Se vendió dentro de un lote. Deshaz antes el lote desde Vendidos y luego bórralo.')
+  return save([],{del:l.map(r=>r.id),was:l})
+}
 
 // ---------- Gastos recurrentes ----------
 const modeHtml=()=>`<div class="ops">${[['variable','Importe variable'],['fijo','Importe fijo']].map(([k,l])=>`<button type="button" data-mode="${k}" aria-pressed="${edit.modo===k}">${l}</button>`).join('')}</div><p class="hint" style="margin-top:-6px">${edit.modo==='fijo'?'Se apunta solo cada mes.':'Cada mes te lo dejo pendiente con el último importe. Lo corriges si hace falta y lo confirmas.'}</p>`
