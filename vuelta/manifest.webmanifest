@@ -1,6 +1,6 @@
 {
- "name": "Vuelta",
- "short_name": "Vuelta",
+ "name": "Anbu",
+ "short_name": "Anbu",
  "lang": "es",
  "start_url": "./",
  "scope": "./",
@@ -9,7 +9,7 @@
  "theme_color": "#ffffff",
  "icons": [
   {
-   "src": "icon.png",
+   "src": "icon.png?v=3",
    "sizes": "512x512",
    "type": "image/png"
   }
