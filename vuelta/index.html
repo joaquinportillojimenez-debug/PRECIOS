@@ -3,6 +3,8 @@
 <title>Vuelta</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Vuelta">
@@ -39,6 +41,7 @@ header{padding-top:env(safe-area-inset-top)}.detail .copy{gap:22px;margin-top:12
 .chip{display:inline-block;font-size:12px;font-weight:600;border-radius:7px;padding:3px 8px;margin-top:6px;background:#e6efff;color:#2f5fc4}.chip.sold{background:#dcf7ee;color:#0f7359}.chip.part{background:#ffefdd;color:#a85116}.sell{min-height:44px;padding:0 15px;border-radius:12px;background:#f0ecff;color:var(--v);font-size:14px}
 .viewer{background:white;border-radius:22px;width:min(560px,100%);max-height:92dvh;overflow:auto;padding:20px}.viewer img{width:100%;max-height:68dvh;object-fit:contain;border-radius:14px;display:block;margin-top:12px;background:#f6f7fb}.viewer .primary{width:100%;margin-top:14px}
 @media(max-width:700px){.total{padding:24px 22px;margin-bottom:13px}.total .big{font-size:46px}.since{margin-bottom:18px}.mes .mid{font-size:28px;margin:6px 0 12px}.side{gap:4px}.item{gap:11px}.thumb{width:66px;height:66px}.info{font-size:14px;gap:8px;min-height:66px}.info small{font-size:12px}.pr{font-size:15px}.sell{padding:0 12px}.seg button{font-size:13px}}
+.steps{margin:0;padding-left:22px;display:grid;gap:14px;line-height:1.45;font-size:15px}.steps a{color:var(--v);font-weight:600;display:inline-block;padding:6px 0}.steps b{font-weight:650}.muted{margin:0;font-size:14px;line-height:1.45;color:#717489}#syncstate{white-space:normal;text-align:right;font-size:14px}#syncstate.bad{color:#bf334c}#syncstate.ok{color:#13896b}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
@@ -133,9 +136,9 @@ function render(){
 <section class="stats">${[['Compras',0],['Otros gastos',2],['Retiradas',3]].map(([x,i])=>{const n=c.group(i).length;return `<button data-nav="2" data-filter="${i}">${badge(i)}<div>${x}<small>${n} ${n===1?'registro':'registros'}</small></div><b>${amount(c.total(i))}</b></button>`}).join('')}</section></div>
 <div class="actions">${['Añadir stock','Registrar venta','Anotar gasto','Retirar dinero'].map((x,i)=>`<button data-add="${i}">${badge(i===0?4:i)}${x}</button>`).join('')}</div>`
   const tools=!page?'':`${page===1?`<div class="seg" role="group" aria-label="Qué artículos ver">${[['En stock',c.stock],['Vendidos',c.sold],['Todos',c.items]].map(([x,l],i)=>`<button data-view="${i}" class="${view===i?'sel':''}" aria-pressed="${view===i}">${x}<i>${l.length}</i></button>`).join('')}</div>`:''}<div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar" aria-label="Buscar" value="${esc(query)}"></label>${page===2?`<select id="filter" aria-label="Tipo de movimiento"><option value="-1">Todos</option>${types.map((x,i)=>`<option value="${i}"${filter===i?' selected':''}>${x}</option>`).join('')}</select>`:''}</div>`
-  const detail=page?'':`<section class="detail"><h2>Tu negocio</h2><button data-nav="1">${icon('layers',18)}Stock actual<b>${sum(c.stock,p=>left(rows,p))} uds.</b></button><div>Valor de compra<b>${amount(sum(c.stock,p=>p.a*left(rows,p)))}</b></div><div>Gastado este mes<b>${amount(c.spent)}</b></div><div>Caja acumulada<b>${amount(c.cash)}</b></div><small>La caja incluye aportaciones y retiradas. El gasto mensual suma compras y otros gastos.</small><div class="copy" style="justify-content:start"><button class="link" id="export">Guardar copia</button><button class="link" id="import">Recuperar copia</button></div></section>`
+  const detail=page?'':`<section class="detail"><h2>Tu negocio</h2><button data-nav="1">${icon('layers',18)}Stock actual<b>${sum(c.stock,p=>left(rows,p))} uds.</b></button><div>Valor de compra<b>${amount(sum(c.stock,p=>p.a*left(rows,p)))}</b></div><div>Gastado este mes<b>${amount(c.spent)}</b></div><div>Caja acumulada<b>${amount(c.cash)}</b></div><small>La caja incluye aportaciones y retiradas. El gasto mensual suma compras y otros gastos.</small><button id="sync" style="border-top:1px solid #ececf4">${icon('refresh',18)}Sincronización<b id="syncstate"></b></button><div class="copy" style="justify-content:start"><button class="link" id="export">Guardar copia</button><button class="link" id="import">Recuperar copia</button></div></section>`
   $('view').innerHTML=`${head}<div class="${page?'':'grid lower'}"><section class="records"><div class="heading"><h2>${['Últimos movimientos','Artículos','Historial del mes'][page]}</h2>${page?'':'<button class="link" data-nav="2">Ver todos</button>'}</div>${tools}<div id="list"></div></section>${detail}</div>`
-  renderList(c)
+  renderList(c);showSync()
 }
 const day=d=>esc(d.split('-').reverse().join('/'))
 const gain=v=>`<small class="${v<0?'loss':'gain'}">${hide?'••••':(v>0?'+':'')+money(v)}</small>`
@@ -238,6 +241,9 @@ document.addEventListener('click',ev=>{
   else if(d.see!==undefined)see(d.see)
   else if(d.pic!==undefined){picFor=d.pic;$('photo').click()}
   else if(b.id==='reload')reload(b)
+  else if(b.id==='sync')syncForm()
+  else if(b.id==='s-now')sync().then(()=>$('s-now')&&syncForm())
+  else if(b.id==='s-off'){if(b.dataset.sure){localStorage.removeItem(TOKEN);remote=null;state='';syncForm();showSync()}else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez. Tus datos no se borran'}}
   else if('hide' in d){hide=!hide;render()}
   else if(b.id==='add')add(0)
   else if(b.id==='f-close')close()
@@ -263,6 +269,7 @@ document.addEventListener('input',({target:t})=>{
 $('month').addEventListener('change',e=>{month=e.target.value||today().slice(0,7);render()})
 document.addEventListener('submit',e=>{
   e.preventDefault()
+  if(e.target.id==='syncform')return connect($('s-key').value.trim())
   const a=Math.round(Number(price.replace(',','.'))*100), name=edit.name.trim()
   if(!Number.isSafeInteger(a)||a<0||(!a&&edit.t>1))return fail('Revisa el importe')
   if(!Number.isInteger(edit.n)||edit.n<1)return fail('Revisa las unidades')
@@ -281,7 +288,7 @@ $('file').addEventListener('change',async e=>{
       if(rows.length&&!confirm(`Se sustituirán los ${rows.length} movimientos actuales por los ${list.length} de la copia. ¿Continuar?`))return
     }else if(!extra.length)throw Error()
     await savePics(Object.fromEntries(extra))
-    if(list){const t=Date.now();write(list.map((r,i)=>{const {id,...d}=clean({id:String(r.id),data:()=>({...r,c:r.c||t-i})});return {id,...d}}));rows=read().map(r=>clean({id:r.id,data:()=>r}))}
+    if(list){const t=Date.now(),old=read();write(list.map((r,i)=>{const {id,...d}=clean({id:String(r.id),data:()=>({...r,c:r.c||t-i})});return {id,...d,m:t}}));const now=new Set(read().map(r=>r.id));bury(old.map(r=>r.id).filter(id=>!now.has(id)));changed();rows=read().map(r=>clean({id:r.id,data:()=>r}))}
     render()
     alert([list&&`${list.length} movimientos recuperados.`,extra.length&&`${extra.length} fotos añadidas.`].filter(Boolean).join('\n'))
     note('')
@@ -331,17 +338,139 @@ async function reload(b){
 }
 try{const v=JSON.parse(sessionStorage.getItem('vuelta.vista'));sessionStorage.removeItem('vuelta.vista');if(v)[page,view,month]=v}catch{}
 
-// ---------- Arranque: los datos viven solo en este dispositivo ----------
+// ---------- Arranque: los datos se guardan en este dispositivo ----------
+// Cada fila lleva m (última modificación, ms). BIN guarda los borrados {id: ms} para que la sincronización no los resucite.
 const KEY='vuelta.movimientos'
 function read(){return JSON.parse(localStorage.getItem(KEY)||'[]')}
 function write(list){localStorage.setItem(KEY,JSON.stringify(list))}
 function keep(){}
 const snapshot=()=>({docs:read().map(r=>({id:r.id,data:()=>r}))})
 db={collection:()=>({get:async()=>snapshot()}),doc:p=>{const id=p.slice(COL.length+1);return{
-  set:async d=>write([{...d,id},...read().filter(r=>r.id!==id)]),
-  delete:async()=>write(read().filter(r=>r.id!==id))}}}
+  set:async d=>{const l=read(),was=l.find(r=>r.id===id);write([{...d,id,m:Math.max(Date.now(),(was?.m||0)+1)},...l.filter(r=>r.id!==id)]);changed()},
+  delete:async()=>{const l=read(),was=l.find(r=>r.id===id);write(l.filter(r=>r.id!==id));bury([id],was?.m);changed()}}}}
 const load=()=>read().map(r=>clean({id:r.id,data:()=>r}))
-try{rows=load();ready=true;render();loadPics()}catch{$('view').innerHTML='';note('No se han podido leer los datos guardados en este dispositivo.')}
+
+// ---------- Sincronización con un repositorio PRIVADO de GitHub ----------
+// datos.json = {app, v, rows, del}; fotos/<id>.jpg. La llave (token) la escribe la persona y solo se guarda en su dispositivo: nunca en este código.
+const OWNER='joaquinportillojimenez-debug', REPO='vuelta-datos', TOKEN='vuelta.llave', BIN='vuelta.borrados', API=`https://api.github.com/repos/${OWNER}/${REPO}`
+let remote=null, state='', bad=false, running=null, again=false, checked=false, have=null, timer
+const bin=()=>JSON.parse(localStorage.getItem(BIN)||'{}')
+function bury(ids,m=0){if(!ids.length)return;const b=bin();for(const id of ids)b[id]=Math.max(Date.now(),m+1);localStorage.setItem(BIN,JSON.stringify(b))}
+function changed(){if(localStorage.getItem(TOKEN)){clearTimeout(timer);timer=setTimeout(sync,300)}}
+const gh=(path,o={})=>fetch(API+path,{...o,cache:'no-store',signal:AbortSignal.timeout(30000),headers:{Authorization:'Bearer '+(o.key||localStorage.getItem(TOKEN)),Accept:o.accept||'application/vnd.github+json',...(o.body?{'Content-Type':'application/json'}:{}),...o.headers}})
+const b64=s=>{const u=new TextEncoder().encode(s);let r='';for(let i=0;i<u.length;i+=8192)r+=String.fromCharCode(...u.subarray(i,i+8192));return btoa(r)}
+const unb64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt(0)))
+class SyncError extends Error{}
+function check(r){
+  if(r.status===401)throw new SyncError('La llave no vale o ha caducado')
+  if(r.status===403||r.status===429)throw new SyncError('GitHub no da permiso ahora mismo')
+  return r
+}
+async function checkRepo(key){
+  const r=check(await gh('',{key}));if(r.status===404)throw new SyncError('La llave no llega al repositorio '+REPO)
+  if(!r.ok)throw Error()
+  if((await r.json()).private!==true)throw new SyncError('El repositorio '+REPO+' es público. Ponlo en privado')
+  checked=true
+}
+async function pull(){
+  const r=check(await gh('/contents/datos.json',{headers:remote?.etag?{'If-None-Match':remote.etag}:{}}))
+  if(r.status===304)return false
+  if(r.status===404){remote={sha:null,data:{rows:[],del:{}}};return true}
+  if(!r.ok)throw Error()
+  const j=await r.json();let c=j.content
+  if(!c){const b=check(await gh('/git/blobs/'+j.sha));if(!b.ok)throw Error();c=(await b.json()).content} // archivos de más de 1 MB
+  const data=JSON.parse(unb64(c));if(!Array.isArray(data.rows))throw new SyncError('datos.json no es de Vuelta')
+  remote={sha:j.sha,etag:r.headers.get('etag'),data:{rows:data.rows,del:data.del||{}}};return true
+}
+const body=r=>{const {m,...x}=clean({id:r.id,data:()=>r});return JSON.stringify(x)}
+// Une dos copias: por cada movimiento gana la modificación más reciente
+function merge(A,B){
+  const at=new Map(A.rows.map(r=>[r.id,r])), bt=new Map(B.rows.map(r=>[r.id,r])), del={...A.del}, out=new Map()
+  for(const [id,t] of Object.entries(B.del))del[id]=Math.max(del[id]||0,t)
+  for(const id of new Set([...at.keys(),...bt.keys()])){
+    const x=at.get(id), y=bt.get(id);let r=!x?y:!y?x:(x.m||0)>(y.m||0)?x:y
+    if(x&&y&&(x.m||0)===(y.m||0)&&body(x)!==body(y))r={...y,f:[...new Set([...(y.f||[]),...(x.f||[])])],m:(y.m||0)+1}
+    out.set(id,r)
+  }
+  const alive=r=>!(del[r.id]>=(r.m||0)&&del[r.id]), sold=new Set([...out.values()].filter(r=>r.t===1&&alive(r)).map(r=>r.ref))
+  for(const [id,r] of [...out])if(!alive(r)){if(r.t===0&&sold.has(id)){out.set(id,{...r,m:del[id]+1});delete del[id]}else out.delete(id)}else delete del[id]
+  return {rows:[...out.values()],del}
+}
+const key=d=>JSON.stringify([d.rows.map(r=>[r.id,r.m||0,body(r)]).sort((a,b)=>a[0]<b[0]?-1:1),Object.entries(d.del).sort((a,b)=>a[0]<b[0]?-1:1)])
+function apply(d){ // sin esperas entre leer y escribir: no se pierde nada que se guarde a la vez
+  const mine={rows:read(),del:bin()}, m=merge(mine,d)
+  if(key(m)!==key(mine)){write(m.rows);localStorage.setItem(BIN,JSON.stringify(m.del));rows=load();if(['q','filter'].includes(document.activeElement?.id))renderList();else render()}
+  return m
+}
+async function listPics(){const r=check(await gh('/contents/fotos'));if(r.status===404)return have=new Map();if(!r.ok)throw Error();have=new Map((await r.json()).map(f=>[f.name.replace(/\.\w+$/,''),f]))}
+async function sendPics(){
+  for(const id of new Set(rows.flatMap(r=>r.f)))if(isPic(pics[id])&&!have.has(id)){
+    const [,ext,data]=pics[id].match(/^data:image\/(\w+);base64,(.+)$/), name=id+'.'+(ext==='jpeg'?'jpg':ext)
+    const r=check(await gh('/contents/fotos/'+encodeURIComponent(name),{method:'PUT',body:JSON.stringify({message:'Foto',content:data})}))
+    if(!r.ok&&r.status!==422&&r.status!==409)throw Error()
+    if(r.ok)have.set(id,{name});else await listPics()
+  }
+}
+async function getPics(){
+  let n=0
+  for(const id of new Set(rows.flatMap(r=>r.f)))if(!pics[id]&&have.has(id)){
+    const {name}=have.get(id), r=check(await gh('/contents/fotos/'+encodeURIComponent(name),{accept:'application/vnd.github.raw+json'}));if(!r.ok)continue
+    const u=new Uint8Array(await r.arrayBuffer());let s='';for(let i=0;i<u.length;i+=8192)s+=String.fromCharCode(...u.subarray(i,i+8192))
+    const d=`data:image/${name.endsWith('.png')?'png':name.endsWith('.webp')?'webp':'jpeg'};base64,${btoa(s)}`
+    if(isPic(d)){await savePics({[id]:d});n++}
+  }
+  if(n&&!['q','filter'].includes(document.activeElement?.id))render()
+}
+async function cycle(){
+  if(!checked)await checkRepo()
+  for(let i=0;i<5;i++){
+    const news=await pull()
+    if(news||!have)await listPics()
+    let m=apply(remote.data)
+    await sendPics()
+    m=apply(remote.data)
+    if(key(m)===key(remote.data))return getPics()
+    const r=check(await gh('/contents/datos.json',{method:'PUT',body:JSON.stringify({message:'Actualiza datos',content:b64(JSON.stringify({app:'vuelta',v:1,...m})),...(remote.sha?{sha:remote.sha}:{})})}))
+    if(r.ok){const j=await r.json();remote={sha:j.content.sha,data:m};if(key({rows:read(),del:bin()})===key(m))return getPics()}
+    else if(r.status===409||r.status===422){remote=null;await new Promise(f=>setTimeout(f,300+Math.random()*700))}
+    else throw Error()
+  }
+  again=true
+}
+function sync(){
+  if(!localStorage.getItem(TOKEN))return Promise.resolve()
+  if(running){again=true;return running}
+  if(!state){state='Sincronizando…';showSync()}
+  return running=cycle().then(()=>{bad=false;state='Al día · '+new Date().toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'})})
+    .catch(e=>{bad=true;state=e instanceof SyncError?e.message:'Sin conexión. Se enviará luego'})
+    .finally(()=>{running=null;showSync();if(again){again=false;clearTimeout(timer);timer=setTimeout(sync,bad?15000:500)}})
+}
+function showSync(){const s=$('syncstate');if(!s)return;const on=localStorage.getItem(TOKEN);s.textContent=on?state||'Sincronizando…':'Sin activar';s.className=!on?'':bad?'bad':'ok'}
+function syncForm(){
+  const on=localStorage.getItem(TOKEN)
+  $('modal').innerHTML=`<div class="shade"><form id="syncform" role="dialog" aria-modal="true" aria-labelledby="s-title"><div class="heading"><h2 id="s-title">Sincronización</h2><button type="button" id="f-close" aria-label="Cerrar" style="width:44px;height:44px;margin:-10px">${icon('x',24)}</button></div>${on?`
+<p class="muted">Este dispositivo comparte los datos con tu repositorio privado ${REPO}. ${esc(state)}</p>
+<button type="button" class="primary" id="s-now">Sincronizar ahora</button><button type="button" class="danger" id="s-off">Desconectar este dispositivo</button>`:`
+<p class="muted">Tus datos se guardan en un repositorio privado de tu GitHub. Solo entra quien tenga tu cuenta o tu llave.</p>
+<ol class="steps"><li><b>Crea el repositorio privado</b> (solo la primera vez).<br><a href="https://github.com/new?name=${REPO}&visibility=private&description=Datos+de+Vuelta" target="_blank" rel="noopener">Abrir GitHub</a><br>Comprueba que ponga «Private» y pulsa «Create repository».</li>
+<li><b>Crea la llave</b> (solo la primera vez).<br><a href="https://github.com/settings/personal-access-tokens/new?name=Vuelta&description=Sincronizar+Vuelta&expires_in=366&contents=write" target="_blank" rel="noopener">Crear llave</a><br>En «Repository access» elige «Only select repositories» y marca solo ${REPO}. Genera la llave y cópiala.</li>
+<li><b>Pégala aquí</b>, y haz lo mismo en cada dispositivo. No se la pases a nadie.</li></ol>
+<input name="username" autocomplete="username" value="Vuelta" readonly hidden>
+<label>Llave<input id="s-key" name="password" type="password" autocomplete="current-password" autocapitalize="off" spellcheck="false" required placeholder="github_pat_…"></label>
+<p class="msg" id="formmsg" role="alert" hidden></p><button class="primary" id="s-go">Conectar</button>`}</form></div>`
+  document.body.style.overflow='hidden'
+}
+async function connect(k){
+  if(!/^github_pat_\w+$/.test(k))return fail('Esa llave no es válida: tiene que empezar por github_pat_')
+  $('s-go').disabled=true;$('s-go').textContent='Conectando…';fail('')
+  try{await checkRepo(k)}catch(e){$('s-go').disabled=false;$('s-go').textContent='Conectar';return fail(e instanceof SyncError?e.message+'.':'No se ha podido conectar con GitHub. Comprueba tu conexión.')}
+  localStorage.setItem(TOKEN,k);remote=null;have=null;state='';await sync();syncForm()
+}
+setInterval(()=>{if(!document.hidden)sync()},15000)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)sync()})
+addEventListener('online',()=>sync())
+
+try{rows=load();ready=true;render();loadPics().then(sync)}catch{$('view').innerHTML='';note('No se han podido leer los datos guardados en este dispositivo.')}
 addEventListener('storage',()=>{rows=load();render()})
 navigator.storage?.persist?.()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
