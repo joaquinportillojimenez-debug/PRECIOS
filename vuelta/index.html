@@ -18,6 +18,11 @@ body{color-scheme:light}
 .i{fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .msg{margin:0;padding:11px 13px;border-radius:11px;background:#ffe9ed;color:#a3203a;font-size:14px;font-weight:500;line-height:1.4}
 #note{margin-bottom:16px}[hidden]{display:none!important}
+.badge{overflow:hidden}.badge img{width:100%;height:100%;object-fit:cover;display:block}
+textarea{font:inherit;color:inherit;display:block;width:100%;min-height:84px;margin-top:6px;padding:11px;border:1px solid #dedfea;border-radius:11px;background:white;font-size:16px;font-weight:400;resize:vertical}
+details{border-top:1px solid #ececf4;padding-top:6px}summary{min-height:44px;display:flex;align-items:center;font-size:15px;font-weight:600;color:var(--v);cursor:pointer;list-style:none}summary::-webkit-details-marker{display:none}summary::after{content:"+";margin-left:auto;font-size:22px;font-weight:400}details[open] summary::after{content:"−"}
+.more{display:grid;gap:16px;padding-top:6px}form label.check{display:flex;align-items:center;gap:10px;min-height:44px}.check input{width:22px;height:22px;margin:0;accent-color:var(--v)}
+.pics{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.pics figure{margin:0;position:relative}.pics img{width:92px;height:92px;object-fit:cover;border-radius:13px;display:block}.pics figure button{position:absolute;top:-8px;right:-8px;width:32px;height:32px;border-radius:50%;background:#202137;color:white}.pics .new{width:92px;height:92px;border:1px dashed #b9b2e8;border-radius:13px;color:var(--v);flex-direction:column;gap:4px;font-size:13px}
 .danger{color:#bf334c;min-height:44px}
 form>.primary{justify-content:center}
 header{padding-top:env(safe-area-inset-top)}.detail .copy{gap:22px;margin-top:12px;padding:8px 0 0}.detail .copy button{width:auto;min-height:44px;margin:0;padding:0;font-size:14px;font-weight:600}
@@ -53,22 +58,31 @@ header{padding-top:env(safe-area-inset-top)}.detail .copy{gap:22px;margin-top:12
 </main>
 <div id="modal"></div>
 <input type="file" id="file" accept=".json,application/json" hidden>
+<input type="file" id="photo" accept="image/*" multiple hidden>
 <script>
 {
 // ---------- Datos y cálculo (importes siempre en céntimos) ----------
-// Movimiento: {id, t: tipo 0-4, name, date 'AAAA-MM-DD', n: unidades, a: céntimos por unidad, ref: id de la compra (solo ventas), c: alta en ms}
+// Movimiento: {id, t: tipo 0-4, name, date 'AAAA-MM-DD', n: unidades, a: céntimos por unidad, ref: id de la compra (solo ventas), c: alta en ms,
+//   o: detalles opcionales, f: ids de las fotos (solo compras), raw: ficha original importada}
 const COL='movimientos'
 const types=['Compra','Venta','Gasto','Retirada','Aportación'], icons=['shopping-bag','tag','receipt-text','wallet','coins'], tabs=['Resumen','Stock','Movimientos']
 const $=id=>document.getElementById(id)
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icon=(n,s=20)=>`<svg class="i" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`
+const pics={} // id de foto -> data:image/…
+const pic=r=>((r.t===1?rows.find(p=>p.id===r.ref):r)?.f||[]).map(id=>pics[id]).find(Boolean)
+const mark=r=>{const p=pic(r);return p?`<span class="badge"><img src="${esc(p)}" alt=""></span>`:badge(r.t)}
+// Detalles opcionales por tipo: [clave, etiqueta, clase de campo]
+const more=[[['nota','Notas','area'],['categoria','Categoría'],['origen','Comprado en'],['llegada','Fecha de llegada','date'],['transporte','Transporte'],['mano','Compra en mano','check']],
+  [['nota','Notas','area'],['plataforma','Vendido en'],['comprador','Comprador'],['mano','Venta en mano','check'],['reserva','Reservado por'],['reservaFecha','Fecha de reserva','date'],['reservaDonde','Reservado en']],
+  [['nota','Notas','area'],['categoria','Categoría']],[],[]]
 const badge=i=>`<span class="badge b${i}">${icon(icons[i])}</span>`
 const money=a=>(a/100).toLocaleString('es-ES',{minimumFractionDigits:2,maximumFractionDigits:2})+' €'
 const today=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Europe/Madrid'})
 const sum=(list,fn=r=>r.n*r.a)=>list.reduce((v,r)=>v+fn(r),0)
 const left=(rows,p)=>p.n-sum(rows.filter(r=>r.t===1&&r.ref===p.id),r=>r.n)
-const clean=d=>{const v=d.data()||{};return {id:d.id,t:+v.t||0,name:String(v.name??''),date:String(v.date??''),n:+v.n||0,a:+v.a||0,ref:String(v.ref??''),c:+v.c||0}}
-const same=(x,y)=>['t','name','date','n','a','ref'].every(k=>x[k]===y[k])
+const clean=d=>{const v=d.data()||{};return {id:d.id,t:+v.t||0,name:String(v.name??''),date:String(v.date??''),n:+v.n||0,a:+v.a||0,ref:String(v.ref??''),c:+v.c||0,o:v.o||{},f:Array.isArray(v.f)?v.f.map(String):[],...(v.raw?{raw:v.raw}:{})}}
+const same=(x,y)=>['t','name','date','n','a','ref'].every(k=>x[k]===y[k])&&JSON.stringify([x.o,x.f])===JSON.stringify([y.o,y.f])
 
 // ---------- Estado ----------
 let db=null, rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, query='', edit=null, price='', busy=false
@@ -107,15 +121,15 @@ function render(){
 function renderList(c=calc()){
   const base=page===1?c.stock:page===0?c.period.slice(0,5):c.period.filter(r=>filter<0||filter===r.t)
   const visible=base.filter(r=>!page||display(r).toLowerCase().includes(query.toLowerCase()))
-  $('list').innerHTML=visible.map(r=>`<div class="row"><button data-edit="${esc(r.id)}">${badge(r.t)}<div>${esc(display(r))}<small>${page===1?left(rows,r)+' uds. disponibles':types[r.t]+(r.n>1?' × '+r.n:'')} · ${esc(r.date.split('-').reverse().join('/'))}</small></div><b>${page===1?amount(r.a)+'/ud.':(hide?'':r.t===1||r.t===4?'+':'−')+amount(r.a*r.n)}</b></button>${page===1?`<button class="link" data-add="1" data-ref="${esc(r.id)}">Vender</button>`:''}</div>`).join('')
+  $('list').innerHTML=visible.map(r=>`<div class="row"><button data-edit="${esc(r.id)}">${mark(r)}<div>${esc(display(r))}<small>${page===1?left(rows,r)+' uds. disponibles':types[r.t]+(r.n>1?' × '+r.n:'')} · ${esc(r.date.split('-').reverse().join('/'))}</small></div><b>${page===1?amount(r.a)+'/ud.':(hide?'':r.t===1||r.t===4?'+':'−')+amount(r.a*r.n)}</b></button>${page===1?`<button class="link" data-add="1" data-ref="${esc(r.id)}">Vender</button>`:''}</div>`).join('')
     ||`<div class="empty"><span>${icon('inbox',27)}</span><b>${query||filter>=0?'Sin resultados':page===1?'No hay productos en stock':'Sin movimientos este mes'}</b><button class="link" data-add="0">+ Añadir producto</button></div>`
 }
 function nav(i,f=-1){page=i;filter=f;query='';render();scrollTo(0,0)}
 function note(t){$('note').textContent=t;$('note').hidden=!t}
 
 // ---------- Formulario ----------
-function add(t,ref=''){edit={t,ref:ref||(t===1?calc().stock[0]?.id||'':''),name:'',id:'',date:today(),a:0,n:1,c:0};price='';form()}
-function open(id){const r=rows.find(r=>r.id===id);if(!r)return;edit={...r};price=String(r.a/100).replace('.',',');form()}
+function add(t,ref=''){edit={t,ref:ref||(t===1?calc().stock[0]?.id||'':''),name:'',id:'',date:today(),a:0,n:1,c:0,o:{},f:[],fresh:{}};price='';form()}
+function open(id){const r=rows.find(r=>r.id===id);if(!r)return;edit={...r,o:{...r.o},f:[...r.f],fresh:{}};price=String(r.a/100).replace('.',',');form()}
 function close(){edit=null;$('modal').innerHTML='';document.body.style.overflow=''}
 function fail(t){const m=$('formmsg');if(m){m.textContent=t;m.hidden=!t;if(t)m.scrollIntoView({block:'nearest'})}else note(t)}
 function form(){
@@ -127,11 +141,18 @@ ${e.t===1?`<label>Producto<select id="f-ref" required>${choices.map(p=>`<option 
 <label>${['Precio de compra por unidad','Precio de venta por unidad'][e.t]||'Importe'} (€)<input id="f-a" required inputmode="decimal" autocomplete="off" pattern="[0-9]+([.,][0-9]{1,2})?" title="Ej. 12,50" placeholder="0,00" value="${esc(price)}"></label>
 ${e.t<2?`<label>Unidades<input id="f-n" type="number" inputmode="numeric" min="1" max="99999" required value="${e.n||''}"></label>`:''}
 <label>Fecha<input id="f-date" type="date" required max="${today()}" value="${esc(e.date)}"></label>
+${e.t===0?'<div class="pics" id="pics"></div>':''}
+${more[e.t].length?`<details${Object.keys(e.o).length?' open':''}><summary>Más detalles</summary><div class="more">${more[e.t].map(([k,l,kind])=>kind==='check'?`<label class="check"><input type="checkbox" data-o="${k}"${e.o[k]?' checked':''}>${l}</label>`:`<label>${l}${kind==='area'?`<textarea data-o="${k}" rows="3">${esc(e.o[k])}</textarea>`:`<input data-o="${k}" type="${kind||'text'}" autocomplete="off" value="${esc(e.o[k])}">`}</label>`).join('')}</div></details>`:''}
 <p class="msg" id="formmsg" role="alert" hidden></p>
 <button class="primary" id="f-save">Guardar ${types[e.t].toLowerCase()}</button>${e.id?'<button type="button" class="danger" id="f-del">Eliminar</button>':''}`
   $('modal').innerHTML=`<div class="shade"><form id="form" role="dialog" aria-modal="true" aria-labelledby="f-title"><div class="heading"><h2 id="f-title">${e.id?'Editar movimiento':'Nuevo movimiento'}</h2><button type="button" id="f-close" aria-label="Cerrar" style="width:44px;height:44px;margin:-10px">${icon('x',24)}</button></div>
 <label>Tipo<select id="f-t"${e.id?' disabled':''}>${types.map((t,i)=>`<option value="${i}"${i===e.t?' selected':''}>${t}</option>`).join('')}</select></label>${fields}</form></div>`
   document.body.style.overflow='hidden'
+  drawPics()
+}
+function drawPics(){
+  if(!$('pics'))return
+  $('pics').innerHTML=edit.f.map(id=>[id,edit.fresh[id]||pics[id]]).filter(x=>x[1]).map(([id,d])=>`<figure><img src="${esc(d)}" alt="Foto del producto"><button type="button" data-unpic="${esc(id)}" aria-label="Quitar foto">${icon('x',16)}</button></figure>`).join('')+`<button type="button" class="new" id="f-pic">${icon('plus',22)}Foto</button>`
 }
 function setBusy(b){busy=b;for(const id of['f-save','f-del','f-close','f-t'])if($(id))$(id).disabled=b||(id==='f-t'&&!!edit?.id);if($('f-save'))$('f-save').textContent=b?'Guardando…':'Guardar '+types[edit.t].toLowerCase()}
 
@@ -152,8 +173,9 @@ async function commit(row,remove){
       if(!p||left(next,p)<0||p.date>s.date)return fail(remove?'Esta compra tiene ventas. Elimina primero sus ventas.':'Revisa el stock y la fecha de compra: no puedes vender más unidades de las que hay ni antes de comprarlas.')
     }
     const doc=db.doc(COL+'/'+r.id)
-    if(remove)await doc.delete();else{const {id,was,...data}=r;await doc.set(data)}
+    if(remove)await doc.delete();else{const {id,was,fresh,...data}=r;await savePics(fresh);await doc.set(data);delete r.was;delete r.fresh}
     rows=next
+    await tidyPics()
     if(!row.id){month=r.date.slice(0,7);filter=-1;query='';if(page===1&&r.t>1)page=2}
     close();note('');render()
   }catch(err){fail(err?.code==='quota_exceeded'?'No queda espacio para guardar más movimientos.':'No se pudo confirmar el guardado. Comprueba tu conexión y si el movimiento aparece antes de repetirlo.')}
@@ -170,12 +192,15 @@ document.addEventListener('click',ev=>{
   else if('hide' in d){hide=!hide;render()}
   else if(b.id==='add')add(0)
   else if(b.id==='f-close')close()
+  else if(b.id==='f-pic')$('photo').click()
+  else if(d.unpic!==undefined){edit.f=edit.f.filter(x=>x!==d.unpic);drawPics()}
   else if(b.id==='f-del'){if(b.dataset.sure)commit({...edit.was},true);else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez para eliminar'}}
 })
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&edit&&!busy)close()})
 document.addEventListener('input',({target:t})=>{
   if(t.id==='q'){query=t.value;renderList()}
   else if(t.id==='filter'){filter=+t.value;renderList()}
+  else if(edit&&t.dataset.o){const v=t.type==='checkbox'?t.checked:t.value;if(v)edit.o[t.dataset.o]=v;else delete edit.o[t.dataset.o]}
   else if(edit){
     if(t.id==='f-name')edit.name=t.value
     if(t.id==='f-a')price=t.value
@@ -190,28 +215,52 @@ $('month').addEventListener('change',e=>{month=e.target.value||today().slice(0,7
 document.addEventListener('submit',e=>{
   e.preventDefault()
   const a=Math.round(Number(price.replace(',','.'))*100), name=edit.name.trim()
-  if(!Number.isSafeInteger(a)||a<0||(!a&&edit.t>0))return fail('Revisa el importe')
+  if(!Number.isSafeInteger(a)||a<0||(!a&&edit.t>1))return fail('Revisa el importe')
   if(!Number.isInteger(edit.n)||edit.n<1)return fail('Revisa las unidades')
   if(!name&&[0,2].includes(edit.t))return fail('Escribe un nombre')
   commit({...edit,a,name,ref:edit.t===1?edit.ref:''},false)
 })
 
 // ---------- Copia de seguridad ----------
+const isPic=d=>typeof d==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(d)
 $('file').addEventListener('change',async e=>{
-  const f=e.target.files[0];e.target.value='';if(!f)return
+  const f=e.target.files[0];if(!f)return
   try{
-    const v=JSON.parse(await f.text()), list=Array.isArray(v)?v:v.rows
-    if(!Array.isArray(list)||!list.every(r=>r&&r.id&&[0,1,2,3,4].includes(r.t)&&Number.isInteger(r.n)&&r.n>0&&Number.isSafeInteger(r.a)&&r.a>=0&&/^\d{4}-\d\d-\d\d$/.test(r.date)))throw Error()
-    if(rows.length&&!confirm(`Se sustituirán los ${rows.length} movimientos actuales por los ${list.length} de la copia. ¿Continuar?`))return
-    const t=Date.now();write(list.map((r,i)=>({id:String(r.id),t:r.t,name:String(r.name||''),date:r.date,n:r.n,a:r.a,ref:String(r.ref||''),c:r.c||t-i})))
-    rows=read();render();note('')
-  }catch{note('Ese archivo no es una copia válida de Vuelta. No se ha cambiado nada.')}
+    const v=JSON.parse(await f.text()), list=Array.isArray(v)?v:v.rows, extra=Object.entries(v.fotos||{}).filter(([,d])=>isPic(d))
+    if(list){
+      if(!Array.isArray(list)||!list.every(r=>r&&r.id&&[0,1,2,3,4].includes(r.t)&&Number.isInteger(r.n)&&r.n>0&&Number.isSafeInteger(r.a)&&r.a>=0&&/^\d{4}-\d\d-\d\d$/.test(r.date)))throw Error()
+      if(rows.length&&!confirm(`Se sustituirán los ${rows.length} movimientos actuales por los ${list.length} de la copia. ¿Continuar?`))return
+    }else if(!extra.length)throw Error()
+    await savePics(Object.fromEntries(extra))
+    if(list){const t=Date.now();write(list.map((r,i)=>{const {id,...d}=clean({id:String(r.id),data:()=>({...r,c:r.c||t-i})});return {id,...d}}));rows=read().map(r=>clean({id:r.id,data:()=>r}))}
+    render()
+    alert([list&&`${list.length} movimientos recuperados.`,extra.length&&`${extra.length} fotos añadidas.`].filter(Boolean).join('\n'))
+    note('')
+  }catch{note('Ese archivo no es una copia válida de Vuelta, o no cabe en el dispositivo.')}
+  finally{e.target.value=''}
+})
+// Fotos: se reducen y se guardan en IndexedDB de este dispositivo
+const idb=new Promise((ok,no)=>{const q=indexedDB.open('vuelta',1);q.onupgradeneeded=()=>q.result.createObjectStore('fotos');q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})
+idb.catch(()=>{})
+const inStore=async(mode,fn)=>{const d=await idb;return new Promise((ok,no)=>{const t=d.transaction('fotos',mode);fn(t.objectStore('fotos'));t.oncomplete=()=>ok();t.onerror=t.onabort=()=>no(t.error)})}
+async function savePics(o={}){const l=Object.entries(o);if(!l.length)return;await inStore('readwrite',s=>l.forEach(([k,d])=>s.put(d,k)));Object.assign(pics,o)}
+async function tidyPics(){const used=new Set(rows.flatMap(r=>r.f||[])),l=Object.keys(pics).filter(k=>!used.has(k));if(!l.length)return;try{await inStore('readwrite',s=>l.forEach(k=>s.delete(k)));l.forEach(k=>delete pics[k])}catch{}}
+async function loadPics(){try{await inStore('readonly',s=>{s.openCursor().onsuccess=e=>{const c=e.target.result;if(c){if(isPic(c.value))pics[c.key]=c.value;c.continue()}}});if(Object.keys(pics).length)render()}catch{}}
+$('photo').addEventListener('change',async e=>{
+  const files=[...e.target.files], target=edit;e.target.value=''
+  for(const f of files)try{
+    const u=URL.createObjectURL(f), i=new Image();i.src=u;await i.decode()
+    const k=Math.min(1,1000/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement('canvas');c.width=i.naturalWidth*k;c.height=i.naturalHeight*k
+    c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u)
+    const id=crypto.randomUUID();target.fresh[id]=c.toDataURL('image/jpeg',.8);target.f.push(id)
+  }catch{fail('No se ha podido abrir esa foto.')}
+  if(edit===target)drawPics()
 })
 document.addEventListener('click',async e=>{
   const id=e.target.closest('button')?.id
   if(id==='import')$('file').click()
   if(id==='export'){
-    const f=new File([JSON.stringify({rows},null,1)],`vuelta-${today()}.json`,{type:'application/json'})
+    const f=new File([JSON.stringify({app:'vuelta',rows,fotos:pics})],`vuelta-${today()}.json`,{type:'application/json'})
     try{if(navigator.canShare?.({files:[f]}))return await navigator.share({files:[f]})}catch(x){if(x.name==='AbortError')return}
     const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),9000)
   }
@@ -226,8 +275,9 @@ const snapshot=()=>({docs:read().map(r=>({id:r.id,data:()=>r}))})
 db={collection:()=>({get:async()=>snapshot()}),doc:p=>{const id=p.slice(COL.length+1);return{
   set:async d=>write([{...d,id},...read().filter(r=>r.id!==id)]),
   delete:async()=>write(read().filter(r=>r.id!==id))}}}
-try{rows=read();ready=true;render()}catch{$('view').innerHTML='';note('No se han podido leer los datos guardados en este dispositivo.')}
-addEventListener('storage',()=>{rows=read();render()})
+const load=()=>read().map(r=>clean({id:r.id,data:()=>r}))
+try{rows=load();ready=true;render();loadPics()}catch{$('view').innerHTML='';note('No se han podido leer los datos guardados en este dispositivo.')}
+addEventListener('storage',()=>{rows=load();render()})
 navigator.storage?.persist?.()
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})
 }
