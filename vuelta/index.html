@@ -29,7 +29,17 @@ header{padding-top:env(safe-area-inset-top)}.detail .copy{gap:22px;margin-top:12
 :focus-visible{outline:2px solid var(--v);outline-offset:2px}
 .month:focus-within{outline:2px solid var(--v)}
 @media(max-width:700px){.logo{width:33px;height:33px}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.side{display:flex;align-items:center;gap:12px}.round{width:44px;height:44px;border-radius:50%;color:#686b80}.spin svg{animation:sp .8s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
+.total{padding:34px 31px;margin-bottom:20px}.total .big{margin-bottom:6px}.since{font-size:14px;color:#eeeaff;margin-bottom:24px}
+.mes{background:#f0ecff;border-color:#e0d8ff;display:flex;flex-direction:column;justify-content:space-between}.mes .line{justify-content:space-between;color:#4a35ad}.mes .step{display:flex}.mes .step button{width:44px;height:44px;margin:-10px 0;color:var(--v)}.mes .step button:disabled{opacity:.25}.mes .mid{font-size:32px;letter-spacing:-.045em;font-weight:650;margin:10px 0 16px;overflow-wrap:anywhere}.mes .break{border-color:#d9d0fb;color:#66617f;padding-top:14px;font-size:13px}.mes .break b{color:#202137;font-size:16px;margin-top:4px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);background:#f1f1f7;border-radius:13px;padding:4px;gap:4px}.seg button{min-height:42px;border-radius:10px;color:#686b80;font-size:14px;gap:6px}.seg button.sel{background:white;color:var(--v);box-shadow:0 1px 4px #2c296522}.seg i{font-style:normal;font-weight:400}
+.sumline{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;color:#717489;margin:0 0 6px}.sumline b{color:#202137}
+.item{display:flex;align-items:center;gap:14px;padding:13px 0}.item+.item{border-top:1px solid #ececf4}.thumb{width:76px;height:76px;border-radius:15px;overflow:hidden;flex-shrink:0;background:#f6f4ff;color:var(--v)}.thumb img{width:100%;height:100%;object-fit:cover;display:block}.thumb.no{border:1px dashed #b9b2e8;flex-direction:column;gap:3px;font-size:12px}
+.info{flex:1;justify-content:space-between;text-align:left;gap:12px;min-height:76px}.info .tx{min-width:0;overflow-wrap:anywhere}.info small{line-height:1.4;margin-top:3px}.pr{text-align:right;white-space:nowrap;font-size:16px}.pr small{font-weight:600}.gain{color:#13896b}.loss{color:#bf334c}
+.chip{display:inline-block;font-size:12px;font-weight:600;border-radius:7px;padding:3px 8px;margin-top:6px;background:#e6efff;color:#2f5fc4}.chip.sold{background:#dcf7ee;color:#0f7359}.chip.part{background:#ffefdd;color:#a85116}.sell{min-height:44px;padding:0 15px;border-radius:12px;background:#f0ecff;color:var(--v);font-size:14px}
+.viewer{background:white;border-radius:22px;width:min(560px,100%);max-height:92dvh;overflow:auto;padding:20px}.viewer img{width:100%;max-height:68dvh;object-fit:contain;border-radius:14px;display:block;margin-top:12px;background:#f6f7fb}.viewer .primary{width:100%;margin-top:14px}
+@media(max-width:700px){.total{padding:24px 22px;margin-bottom:13px}.total .big{font-size:46px}.since{margin-bottom:18px}.mes .mid{font-size:28px;margin:6px 0 12px}.side{gap:4px}.item{gap:11px}.thumb{width:66px;height:66px}.info{font-size:14px;gap:8px;min-height:66px}.info small{font-size:12px}.pr{font-size:15px}.sell{padding:0 12px}.seg button{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" /></symbol>
@@ -49,8 +59,12 @@ header{padding-top:env(safe-area-inset-top)}.detail .copy{gap:22px;margin-top:12
 <symbol id="i-inbox" viewBox="0 0 24 24"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12" /> <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11" /></symbol>
 <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></symbol>
 <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+<symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+<symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
 </defs></svg>
-<header><div class="wrap bar"><strong><svg xmlns="http://www.w3.org/2000/svg" class="logo" width="36" height="36" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6545ed"/><path d="M9 12L17 28Q20 33 23 27L31 11M19 11L23 18" fill="none" stroke="white" stroke-width="4.6" stroke-linecap="round"/></svg>Vuelta</strong><nav id="nav"></nav><b class="avatar">JP</b></div></header>
+<header><div class="wrap bar"><strong><svg xmlns="http://www.w3.org/2000/svg" class="logo" width="36" height="36" aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#6545ed"/><path d="M9 12L17 28Q20 33 23 27L31 11M19 11L23 18" fill="none" stroke="white" stroke-width="4.6" stroke-linecap="round"/></svg>Vuelta</strong><nav id="nav"></nav><div class="side"><button class="round" id="reload" aria-label="Actualizar" title="Actualizar"><svg class="i" width="21" height="21" aria-hidden="true"><use href="#i-refresh"/></svg></button><b class="avatar">JP</b></div></div></header>
 <main class="wrap">
 <div class="top"><h1 id="title">Resumen</h1><label class="month" id="monthbox"><svg class="i" width="17" height="17"><use href="#i-calendar-days"/></svg><span id="monthname">Mes</span><input type="month" id="month" aria-label="Seleccionar mes"></label><button class="primary" id="add" disabled><svg class="i" width="19" height="19"><use href="#i-plus"/></svg>Añadir</button></div>
 <p class="msg" id="note" role="status" hidden></p>
@@ -71,7 +85,6 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const icon=(n,s=20)=>`<svg class="i" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`
 const pics={} // id de foto -> data:image/…
 const pic=r=>((r.t===1?rows.find(p=>p.id===r.ref):r)?.f||[]).map(id=>pics[id]).find(Boolean)
-const mark=r=>{const p=pic(r);return p?`<span class="badge"><img src="${esc(p)}" alt=""></span>`:badge(r.t)}
 // Detalles opcionales por tipo: [clave, etiqueta, clase de campo]
 const more=[[['nota','Notas','area'],['categoria','Categoría'],['origen','Comprado en'],['llegada','Fecha de llegada','date'],['transporte','Transporte'],['mano','Compra en mano','check']],
   [['nota','Notas','area'],['plataforma','Vendido en'],['comprador','Comprador'],['mano','Venta en mano','check'],['reserva','Reservado por'],['reservaFecha','Fecha de reserva','date'],['reservaDonde','Reservado en']],
@@ -85,14 +98,15 @@ const clean=d=>{const v=d.data()||{};return {id:d.id,t:+v.t||0,name:String(v.nam
 const same=(x,y)=>['t','name','date','n','a','ref'].every(k=>x[k]===y[k])&&JSON.stringify([x.o,x.f])===JSON.stringify([y.o,y.f])
 
 // ---------- Estado ----------
-let db=null, rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, query='', edit=null, price='', busy=false
+let db=null, rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, query='', edit=null, price='', busy=false, view=0, picFor=null // view: 0 en stock, 1 vendidos, 2 todos
 
 function calc(){
   const all=rows.slice().sort((a,b)=>b.date.localeCompare(a.date)||b.c-a.c)
   const stock=all.filter(r=>!r.t&&left(rows,r)>0), period=all.filter(r=>r.date.startsWith(month))
   const group=i=>period.filter(r=>r.t===i), total=i=>sum(group(i))
   const cost=sum(group(1),r=>r.n*(rows.find(p=>p.id===r.ref)?.a||0))
-  return {all,stock,period,group,total,cost,profit:total(1)-cost-total(2),spent:total(0)+total(2),
+  const sold=all.filter(r=>r.t===1), tot=i=>sum(all.filter(r=>r.t===i)), costAll=sum(sold,r=>r.n*(rows.find(p=>p.id===r.ref)?.a||0))
+  return {all,stock,sold,items:all.filter(r=>!r.t),tot,costAll,profitAll:tot(1)-costAll-tot(2),period,group,total,cost,profit:total(1)-cost-total(2),spent:total(0)+total(2),
     cash:sum(rows,r=>r.n*r.a*([1,4].includes(r.t)?1:-1))}
 }
 const amount=a=>hide?'••••':money(a)
@@ -102,29 +116,53 @@ const display=r=>(r.t===1?rows.find(p=>p.id===r.ref)?.name:r.name)||types[r.t]
 function render(){
   $('nav').innerHTML=tabs.map((t,i)=>`<button data-nav="${i}" class="${page===i?'on':''}"${page===i?' aria-current="page"':''}>${icon(['layout-grid','package','arrow-left-right'][i],18)}${t}</button>`).join('')
   $('title').textContent=tabs[page]
-  $('monthbox').hidden=page===1
+  $('monthbox').hidden=page!==2
   if($('month').value!==month)$('month').value=month
   $('monthname').textContent=new Date(month+'-01T12:00').toLocaleString('es-ES',{month:'long',year:'numeric'}).replace(' de ',' ')
   $('add').disabled=!ready
   if(!ready)return
   const c=calc(), lines=Array.from({length:42},(_,i)=>`<path d="M 200 ${290+i*2} C 390 ${210-i*6}, 440 ${18+i*6}, 690 ${-38+i*3}" stroke="white" opacity=".27" fill="none"/>`).join('')
-  const head=page?'':`<div class="grid"><section class="hero"><svg viewBox="0 0 640 250" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
-<div class="line">${icon('trending-up',21)}Beneficio del mes<button data-hide aria-label="Ocultar o mostrar importes">${icon(hide?'eye-off':'eye',18)}</button></div>
-<div class="big">${amount(c.profit)}</div><div class="break">${[['Ventas',c.total(1)],['Coste vendido',c.cost],['Gastos',c.total(2)]].map(([x,v])=>`<div>${x}<b>${amount(v)}</b></div>`).join('')}</div></section>
+  const parts=l=>`<div class="break">${l.map(([x,v])=>`<div>${x}<b>${amount(v)}</b></div>`).join('')}</div>`
+  const monthTitle=m=>new Date(m+'-01T12:00').toLocaleString('es-ES',{month:'long',year:'numeric'}).replace(' de ',' ')
+  const first=c.all.at(-1)?.date.slice(0,7)
+  const head=page?'':`<section class="hero total"><svg viewBox="0 0 640 250" preserveAspectRatio="none" aria-hidden="true">${lines}</svg>
+<div class="line">${icon('trending-up',21)}Beneficio total<button data-hide aria-label="Ocultar o mostrar importes">${icon(hide?'eye-off':'eye',18)}</button></div>
+<div class="big">${amount(c.profitAll)}</div><div class="since">${first?'Desde '+monthTitle(first):'Todavía sin movimientos'}</div>${parts([['Ventas',c.tot(1)],['Coste vendido',c.costAll],['Gastos',c.tot(2)]])}</section>
+<div class="grid"><section class="mes"><div class="line"><span>Beneficio de ${monthTitle(month)}</span><span class="step"><button data-step="-1" aria-label="Mes anterior">${icon('left')}</button><button data-step="1" aria-label="Mes siguiente"${month>=today().slice(0,7)?' disabled':''}>${icon('right')}</button></span></div>
+<div class="mid">${amount(c.profit)}</div>${parts([['Ventas',c.total(1)],['Coste vendido',c.cost],['Gastos',c.total(2)]])}</section>
 <section class="stats">${[['Compras',0],['Otros gastos',2],['Retiradas',3]].map(([x,i])=>{const n=c.group(i).length;return `<button data-nav="2" data-filter="${i}">${badge(i)}<div>${x}<small>${n} ${n===1?'registro':'registros'}</small></div><b>${amount(c.total(i))}</b></button>`}).join('')}</section></div>
 <div class="actions">${['Añadir stock','Registrar venta','Anotar gasto','Retirar dinero'].map((x,i)=>`<button data-add="${i}">${badge(i===0?4:i)}${x}</button>`).join('')}</div>`
-  const tools=!page?'':`<div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar" aria-label="Buscar" value="${esc(query)}"></label>${page===2?`<select id="filter" aria-label="Tipo de movimiento"><option value="-1">Todos</option>${types.map((x,i)=>`<option value="${i}"${filter===i?' selected':''}>${x}</option>`).join('')}</select>`:''}</div>`
+  const tools=!page?'':`${page===1?`<div class="seg" role="group" aria-label="Qué artículos ver">${[['En stock',c.stock],['Vendidos',c.sold],['Todos',c.items]].map(([x,l],i)=>`<button data-view="${i}" class="${view===i?'sel':''}" aria-pressed="${view===i}">${x}<i>${l.length}</i></button>`).join('')}</div>`:''}<div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar" aria-label="Buscar" value="${esc(query)}"></label>${page===2?`<select id="filter" aria-label="Tipo de movimiento"><option value="-1">Todos</option>${types.map((x,i)=>`<option value="${i}"${filter===i?' selected':''}>${x}</option>`).join('')}</select>`:''}</div>`
   const detail=page?'':`<section class="detail"><h2>Tu negocio</h2><button data-nav="1">${icon('layers',18)}Stock actual<b>${sum(c.stock,p=>left(rows,p))} uds.</b></button><div>Valor de compra<b>${amount(sum(c.stock,p=>p.a*left(rows,p)))}</b></div><div>Gastado este mes<b>${amount(c.spent)}</b></div><div>Caja acumulada<b>${amount(c.cash)}</b></div><small>La caja incluye aportaciones y retiradas. El gasto mensual suma compras y otros gastos.</small><div class="copy" style="justify-content:start"><button class="link" id="export">Guardar copia</button><button class="link" id="import">Recuperar copia</button></div></section>`
-  $('view').innerHTML=`${head}<div class="${page?'':'grid lower'}"><section class="records"><div class="heading"><h2>${['Últimos movimientos','Productos disponibles','Historial del mes'][page]}</h2>${page?'':'<button class="link" data-nav="2">Ver todos</button>'}</div>${tools}<div id="list"></div></section>${detail}</div>`
+  $('view').innerHTML=`${head}<div class="${page?'':'grid lower'}"><section class="records"><div class="heading"><h2>${['Últimos movimientos','Artículos','Historial del mes'][page]}</h2>${page?'':'<button class="link" data-nav="2">Ver todos</button>'}</div>${tools}<div id="list"></div></section>${detail}</div>`
   renderList(c)
 }
-function renderList(c=calc()){
-  const base=page===1?c.stock:page===0?c.period.slice(0,5):c.period.filter(r=>filter<0||filter===r.t)
-  const visible=base.filter(r=>!page||display(r).toLowerCase().includes(query.toLowerCase()))
-  $('list').innerHTML=visible.map(r=>`<div class="row"><button data-edit="${esc(r.id)}">${mark(r)}<div>${esc(display(r))}<small>${page===1?left(rows,r)+' uds. disponibles':types[r.t]+(r.n>1?' × '+r.n:'')} · ${esc(r.date.split('-').reverse().join('/'))}</small></div><b>${page===1?amount(r.a)+'/ud.':(hide?'':r.t===1||r.t===4?'+':'−')+amount(r.a*r.n)}</b></button>${page===1?`<button class="link" data-add="1" data-ref="${esc(r.id)}">Vender</button>`:''}</div>`).join('')
-    ||`<div class="empty"><span>${icon('inbox',27)}</span><b>${query||filter>=0?'Sin resultados':page===1?'No hay productos en stock':'Sin movimientos este mes'}</b><button class="link" data-add="0">+ Añadir producto</button></div>`
+const day=d=>esc(d.split('-').reverse().join('/'))
+const gain=v=>`<small class="${v<0?'loss':'gain'}">${hide?'••••':(v>0?'+':'')+money(v)}</small>`
+// Una ficha con foto. En «Vendidos» r es la venta; en las otras dos vistas, la compra.
+function item(r){
+  const p=r.t===1?rows.find(x=>x.id===r.ref):r, src=pic(r), l=r.t?0:left(rows,r)
+  const sales=r.t===1?[r]:rows.filter(x=>x.t===1&&x.ref===r.id), n=sum(sales,x=>x.n), got=sum(sales), won=got-n*(p?.a||0), uds=k=>k>1?` × ${k}`:''
+  const photo=!p?badge(1):src?`<button class="thumb" data-see="${esc(p.id)}" aria-label="Ver foto de ${esc(display(r))}"><img src="${esc(src)}" alt="" decoding="async"></button>`:`<button class="thumb no" data-pic="${esc(p.id)}" aria-label="Poner foto a ${esc(display(r))}">${icon('camera',21)}Foto</button>`
+  const chip=view!==2?(l>1?`<span class="chip">${l} uds.</span>`:''):!n?`<span class="chip">En stock${uds(l)}</span>`:l?`<span class="chip part">Quedan ${l} de ${r.n}</span>`:`<span class="chip sold">Vendido${uds(n)}</span>`
+  const buy=p?`<small>Compra ${amount(p.a)}${p.n>1?'/ud.':''} · ${day(p.date)}</small>`:''
+  const sale=n&&view?`<small>Venta ${amount(got/n)}${n>1?'/ud.':''} · ${day(sales.map(x=>x.date).sort().at(-1))}</small>`:''
+  return `<div class="item">${photo}<button class="info" data-edit="${esc(r.id)}"><span class="tx">${esc(display(r))}${r.t?uds(r.n):''}${buy}${sale}${chip}</span>${n&&view?`<span class="pr">${amount(got)}${gain(won)}</span>`:''}</button>${view===0?`<button class="sell" data-add="1" data-ref="${esc(r.id)}">Vender</button>`:''}</div>`
 }
-function nav(i,f=-1){page=i;filter=f;query='';render();scrollTo(0,0)}
+function renderItems(c){
+  const q=query.toLowerCase(), list=[c.stock,c.sold,c.items][view].filter(r=>display(r).toLowerCase().includes(q))
+  const cost=r=>r.n*(rows.find(p=>p.id===r.ref)?.a||0)
+  const top=view===1&&list.length?`<p class="sumline"><span>Vendido <b>${amount(sum(list))}</b></span><span>Ganado, sin contar gastos <b>${amount(sum(list)-sum(list,cost))}</b></span></p>`:''
+  $('list').innerHTML=list.length?top+list.map(item).join(''):`<div class="empty"><span>${icon('inbox',27)}</span><b>${query?'Sin resultados':['No hay productos en stock','Todavía no has vendido nada','Todavía no hay artículos'][view]}</b><button class="link" data-add="0">+ Añadir producto</button></div>`
+}
+function renderList(c=calc()){
+  if(page===1)return renderItems(c)
+  const base=page===0?c.period.slice(0,5):c.period.filter(r=>filter<0||filter===r.t)
+  const visible=base.filter(r=>!page||display(r).toLowerCase().includes(query.toLowerCase()))
+  $('list').innerHTML=visible.map(r=>`<div class="row"><button data-edit="${esc(r.id)}">${badge(r.t)}<div>${esc(display(r))}<small>${types[r.t]+(r.n>1?' × '+r.n:'')} · ${esc(r.date.split('-').reverse().join('/'))}</small></div><b>${(hide?'':r.t===1||r.t===4?'+':'−')+amount(r.a*r.n)}</b></button></div>`).join('')
+    ||`<div class="empty"><span>${icon('inbox',27)}</span><b>${query||filter>=0?'Sin resultados':'Sin movimientos este mes'}</b><button class="link" data-add="0">+ Añadir producto</button></div>`
+}
+function nav(i,f=-1){page=i;view=0;filter=f;query='';render();scrollTo(0,0)}
 function note(t){$('note').textContent=t;$('note').hidden=!t}
 
 // ---------- Formulario ----------
@@ -132,6 +170,12 @@ function add(t,ref=''){edit={t,ref:ref||(t===1?calc().stock[0]?.id||'':''),name:
 function open(id){const r=rows.find(r=>r.id===id);if(!r)return;edit={...r,o:{...r.o},f:[...r.f],fresh:{}};price=String(r.a/100).replace('.',',');form()}
 function close(){edit=null;$('modal').innerHTML='';document.body.style.overflow=''}
 function fail(t){const m=$('formmsg');if(m){m.textContent=t;m.hidden=!t;if(t)m.scrollIntoView({block:'nearest'})}else note(t)}
+// Ver las fotos de un artículo en grande
+function see(id){
+  const r=rows.find(r=>r.id===id);if(!r)return
+  $('modal').innerHTML=`<div class="shade"><div class="viewer" role="dialog" aria-modal="true" aria-label="Fotos"><div class="heading"><h2>${esc(r.name)}</h2><button id="f-close" aria-label="Cerrar" style="width:44px;height:44px;margin:-10px">${icon('x',24)}</button></div>${r.f.map(k=>pics[k]).filter(Boolean).map(d=>`<img src="${esc(d)}" alt="Foto de ${esc(r.name)}">`).join('')}<button class="primary" data-edit="${esc(id)}" style="justify-content:center">Cambiar o añadir fotos</button></div></div>`
+  document.body.style.overflow='hidden'
+}
 function form(){
   const e=edit, others=rows.filter(r=>r.id!==e.id), choices=rows.filter(p=>!p.t&&left(others,p)>0)
   if(e.t===1&&!choices.some(p=>p.id===e.ref)&&choices.length&&!e.id)e.ref=choices[0].id
@@ -189,14 +233,19 @@ document.addEventListener('click',ev=>{
   if(d.nav!==undefined)nav(+d.nav,d.filter===undefined?-1:+d.filter)
   else if(d.add!==undefined)add(+d.add,d.ref)
   else if(d.edit!==undefined){open(d.edit);if(edit)edit.was=rows.find(r=>r.id===d.edit)}
+  else if(d.view!==undefined){view=+d.view;render()}
+  else if(d.step){const [y,m]=month.split('-').map(Number),x=new Date(Date.UTC(y,m-1+ +d.step,1));month=x.toISOString().slice(0,7);render()}
+  else if(d.see!==undefined)see(d.see)
+  else if(d.pic!==undefined){picFor=d.pic;$('photo').click()}
+  else if(b.id==='reload')reload(b)
   else if('hide' in d){hide=!hide;render()}
   else if(b.id==='add')add(0)
   else if(b.id==='f-close')close()
-  else if(b.id==='f-pic')$('photo').click()
+  else if(b.id==='f-pic'){picFor=null;$('photo').click()}
   else if(d.unpic!==undefined){edit.f=edit.f.filter(x=>x!==d.unpic);drawPics()}
   else if(b.id==='f-del'){if(b.dataset.sure)commit({...edit.was},true);else{b.dataset.sure=1;b.textContent='¿Seguro? Toca otra vez para eliminar'}}
 })
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&edit&&!busy)close()})
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!busy)close()})
 document.addEventListener('input',({target:t})=>{
   if(t.id==='q'){query=t.value;renderList()}
   else if(t.id==='filter'){filter=+t.value;renderList()}
@@ -247,14 +296,21 @@ async function savePics(o={}){const l=Object.entries(o);if(!l.length)return;awai
 async function tidyPics(){const used=new Set(rows.flatMap(r=>r.f||[])),l=Object.keys(pics).filter(k=>!used.has(k));if(!l.length)return;try{await inStore('readwrite',s=>l.forEach(k=>s.delete(k)));l.forEach(k=>delete pics[k])}catch{}}
 async function loadPics(){try{await inStore('readonly',s=>{s.openCursor().onsuccess=e=>{const c=e.target.result;if(c){if(isPic(c.value))pics[c.key]=c.value;c.continue()}}});if(Object.keys(pics).length)render()}catch{}}
 $('photo').addEventListener('change',async e=>{
-  const files=[...e.target.files], target=edit;e.target.value=''
+  const files=[...e.target.files], id=picFor, target=id?{f:[],fresh:{}}:edit;e.target.value='';picFor=null;if(!target)return
   for(const f of files)try{
     const u=URL.createObjectURL(f), i=new Image();i.src=u;await i.decode()
     const k=Math.min(1,1000/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement('canvas');c.width=i.naturalWidth*k;c.height=i.naturalHeight*k
     c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u)
     const id=crypto.randomUUID();target.fresh[id]=c.toDataURL('image/jpeg',.8);target.f.push(id)
   }catch{fail('No se ha podido abrir esa foto.')}
-  if(edit===target)drawPics()
+  if(!id){if(edit===target)drawPics();return}
+  if(!target.f.length)return
+  try{ // foto puesta directamente desde la lista
+    const now=load(), r=now.find(r=>r.id===id);if(!r)return
+    await savePics(target.fresh)
+    const {id:_,...data}={...r,f:[...r.f,...target.f]};await db.doc(COL+'/'+id).set(data)
+    rows=load();note('');render()
+  }catch{note('No se ha podido guardar la foto en este dispositivo.')}
 })
 document.addEventListener('click',async e=>{
   const id=e.target.closest('button')?.id
@@ -265,6 +321,15 @@ document.addEventListener('click',async e=>{
     const l=document.createElement('a');l.href=URL.createObjectURL(f);l.download=f.name;l.click();setTimeout(()=>URL.revokeObjectURL(l.href),9000)
   }
 })
+
+// Recargar: baja la última versión de la web y vuelve a la misma pantalla
+async function reload(b){
+  b.disabled=true;b.classList.add('spin')
+  try{sessionStorage.setItem('vuelta.vista',JSON.stringify([page,view,month]))}catch{}
+  try{await Promise.race([fetch('./',{cache:'reload'}),new Promise(r=>setTimeout(r,5000))])}catch{}
+  location.reload()
+}
+try{const v=JSON.parse(sessionStorage.getItem('vuelta.vista'));sessionStorage.removeItem('vuelta.vista');if(v)[page,view,month]=v}catch{}
 
 // ---------- Arranque: los datos viven solo en este dispositivo ----------
 const KEY='vuelta.movimientos'
