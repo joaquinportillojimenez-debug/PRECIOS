@@ -114,6 +114,8 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:14px;font-weig
 .swiping>.under{visibility:visible}.full>.under{background:#13896b}.full>.under.way{background:#7431c9}.full>.under svg{transform:scale(1.3)}
 .flow,.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}.nums{grid-template-columns:1fr 1fr}.flow div,.nums div{background:var(--soft2);border-radius:13px;padding:11px 10px;font-size:12px;color:var(--t4);line-height:1.35}.flow b,.nums b{display:block;font-size:18px;color:var(--ink);letter-spacing:-.02em;margin-bottom:2px}.flow b.gain{color:var(--green)}.nums small{margin:0;font-size:12px}
 .mk .pr b.ask{color:var(--t2);font-weight:500}.rules{margin:12px 0 0;padding-left:19px;display:grid;gap:9px;font-size:14px;line-height:1.45;color:var(--t4)}.linked small{font-weight:400}
+.avatar,.big1{position:relative}.avatar img,.big1 img{position:absolute;inset:0}
+.big1.move{width:230px;height:230px;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.big1.move img{pointer-events:none}.zoom{display:flex;align-items:center;gap:12px;color:var(--t2);font-size:14px}.zoom input{flex:1;margin:0;padding:0;border:0;height:44px;accent-color:var(--vb)}
 [data-tema=oscuro] .seg button.sel{background:#1f522b}
 /* Verde láser y morado */
 .hero{color:var(--uva);box-shadow:inset 0 0 0 1px #2e006129}.hero .line button{color:inherit}.hero .break{border-color:#2e00614d;color:inherit}.hero .break b,.since{color:inherit}.hero .soft{background:var(--uva);color:white}
@@ -278,7 +280,7 @@ function drawHead(){
   const tab=(i,ic,x=tabs[i],dot)=>`<button data-nav="${i}" class="${page===i||(i===0&&page===2)?'on':''}${dot?' has':''}"${page===i?' aria-current="page"':''}>${icon(ic,20)}${x}</button>`
   $('nav').innerHTML=tab(0,'home')+tab(1,'package')+`<button class="plus" data-do="menu" aria-label="Añadir movimiento"><span>${icon('plus',24)}</span></button>`+tab(3,'receipt-text',undefined,ready&&pending().length)+tab(4,'store')
   $('wallet').classList.toggle('now',page===5)
-  const me=pics[get('perfil')?.f[0]];$('me').innerHTML=me?`<img src="${esc(me)}" alt="">`:'JP'
+  const me=pics[get('perfil')?.f[0]];$('me').innerHTML=me?`<img src="${esc(me)}" alt="" style="${framing(get('perfil').o.pos)}">`:'JP'
 }
 function render(){
   drawHead()
@@ -651,16 +653,36 @@ function see(id){
   const l=r.f.filter(k=>pics[k])
   modal(r.name,`<div class="photo">${l.map(k=>`<figure><img src="${esc(pics[k])}" alt="Foto de ${esc(r.name)}"><div class="btns"><button class="soft" data-swap="${esc(k)}" data-id="${esc(id)}">Cambiar</button><button class="danger" data-drop="${esc(k)}" data-id="${esc(id)}">Quitar</button></div></figure>`).join('')}</div><button class="primary" data-pic="${esc(id)}" style="justify-content:center">${l.length?'Añadir otra foto':'Añadir foto'}</button>`)
 }
+// Encuadre de la foto de perfil: o.pos = {x,y: por dónde se corta (0–100 %), z: ampliación}. La foto se guarda entera.
+const framing=q=>{const {x=50,y=50,z=1}=q||{}, n=v=>+v||0;return `object-position:${n(x)}% ${n(y)}%;transform-origin:${n(x)}% ${n(y)}%;transform:scale(${n(z)||1})`}
+function frameForm(src,id,photos={}){
+  const p=get('perfil'), old=!photos[id]&&p?.o.pos
+  edit={pos:{x:50,y:50,z:1,...(old||{})}}
+  modal('Coloca tu foto',`<p class="muted" style="text-align:center">Arrástrala con el dedo hasta que quede bien.</p><div class="big1 move" id="frame"><img src="${esc(src)}" alt="Tu foto" style="${framing(edit.pos)}"></div><label class="zoom">Zoom<input id="f-zoom" type="range" min="1" max="4" step="0.01" value="${+edit.pos.z}"></label>`,async()=>{
+    const now=load().find(r=>r.id==='perfil'), {x,y,z}=edit.pos, r1=v=>Math.round(v*100)/100
+    await save([{...(now||fresh({id:'perfil',t:10,name:'Perfil'})),f:[id],o:{...now?.o,pos:{x:r1(x),y:r1(y),z:r1(z)}}}],{photos})
+  },'Guardar foto')
+  const box=$('frame'), img=box.firstChild;let at=null
+  box.onpointerdown=e=>{at=[e.clientX,e.clientY];try{box.setPointerCapture(e.pointerId)}catch{}}
+  box.onpointermove=e=>{
+    if(!at||!img.naturalWidth)return
+    const B=box.clientWidth, k=B/Math.min(img.naturalWidth,img.naturalHeight)*edit.pos.z, q=edit.pos
+    for(const [a,d,n] of [['x',e.clientX-at[0],img.naturalWidth],['y',e.clientY-at[1],img.naturalHeight]]){const over=n*k-B;if(over>.5)q[a]=Math.max(0,Math.min(100,q[a]-d/over*100))}
+    at=[e.clientX,e.clientY];img.style.cssText=framing(q)
+  }
+  box.onpointerup=box.onpointercancel=()=>at=null
+  $('f-zoom').oninput=e=>{edit.pos.z=+e.target.value;img.style.cssText=framing(edit.pos)}
+}
 function profile(){
   const me=pics[get('perfil')?.f[0]]
-  modal('Tu foto',`<div class="big1">${me?`<img src="${esc(me)}" alt="Tu foto de perfil">`:'JP'}</div><button class="primary" data-do="face" style="justify-content:center">${me?'Cambiar foto':'Subir foto'}</button>${me?'<button class="danger" data-do="noface" style="width:100%">Quitar foto</button>':''}<p class="hint" style="text-align:center">Se verá en todos tus dispositivos sincronizados.</p>`)
+  modal('Tu foto',`<div class="big1">${me?`<img src="${esc(me)}" alt="Tu foto de perfil" style="${framing(get('perfil').o.pos)}">`:'JP'}</div><button class="primary" data-do="face" style="justify-content:center">${me?'Cambiar foto':'Subir foto'}</button>${me?'<button class="soft" data-do="frame" style="width:100%;justify-content:center;margin-top:10px">Mover o ampliar</button><button class="danger" data-do="noface" style="width:100%">Quitar foto</button>':''}<p class="hint" style="text-align:center">Se verá en todos tus dispositivos sincronizados.</p>`)
 }
 
 // ---------- Eventos ----------
 const DO={menu,move:()=>moveForm(),loan:()=>loanForm(7),balances,pause:()=>run(pause),skip:()=>run(edit.skip),older:()=>{shown+=30;render()},
   pick:()=>{sel=new Set();render()},unpick:()=>{sel=null;render()},lot:()=>lotForm(),
   newrec:()=>{add(2);edit.kind='rec';form()},sub:()=>{edit.subs.push({name:'',ask:''});drawSubs();$('subs').querySelectorAll('[data-k=name]')[edit.subs.length-1].focus()},
-  face:()=>{picFor={me:true};$('photo').click()},noface:()=>run(async()=>{const p=get('perfil');if(p)await save([{...p,f:[]}],{was:[p]})})}
+  face:()=>{picFor={me:true};$('photo').click()},frame:()=>{const id=get('perfil')?.f[0];if(pics[id])frameForm(pics[id],id)},noface:()=>run(async()=>{const p=get('perfil');if(p)await save([{...p,f:[]}],{was:[p]})})}
 document.addEventListener('click',ev=>{
   const b=ev.target.closest('button');if(!b||b.disabled||busy)return
   const d=b.dataset
@@ -797,14 +819,14 @@ $('photo').addEventListener('change',async e=>{
   const files=[...e.target.files], to=picFor, target=to?{f:[],fresh:{}}:edit;e.target.value='';picFor=null;if(!target||!files.length)return
   for(const f of to?.me||to?.old?files.slice(0,1):files)try{
     const u=URL.createObjectURL(f), i=new Image();i.src=u;await i.decode()
-    const k=Math.min(1,(to?.me?500:1000)/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement('canvas');c.width=i.naturalWidth*k;c.height=i.naturalHeight*k
+    const k=Math.min(1,(to?.me?800:1000)/Math.max(i.naturalWidth,i.naturalHeight)), c=document.createElement('canvas');c.width=i.naturalWidth*k;c.height=i.naturalHeight*k
     c.getContext('2d').drawImage(i,0,0,c.width,c.height);URL.revokeObjectURL(u)
     const id=crypto.randomUUID();target.fresh[id]=c.toDataURL('image/jpeg',.8);target.f.push(id)
   }catch{fail('No se ha podido abrir esa foto.')}
   if(!to){if(edit===target)drawPics();return}
   if(!target.f.length)return
-  await run(async()=>{ // foto puesta directamente: la de un artículo o la del perfil
-    if(to.me){const p=load().find(r=>r.id==='perfil')||fresh({id:'perfil',t:10,name:'Perfil'});return save([{...p,f:target.f}],{photos:target.fresh})}
+  if(to.me)return frameForm(target.fresh[target.f[0]],target.f[0],target.fresh)
+  await run(async()=>{ // foto puesta directamente en un artículo
     const r=load().find(r=>r.id===to.id);if(!r)return
     await save([{...r,f:to.old?r.f.flatMap(k=>k===to.old?target.f:[k]):[...r.f,...target.f]}],{photos:target.fresh})
   })
