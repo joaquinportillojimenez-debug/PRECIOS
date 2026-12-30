@@ -112,6 +112,8 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:14px;font-weig
 .swipe+.swipe,.fam+.swipe,.swipe+.fam{border-top:1px solid var(--l3)}
 .under{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:18px;border-radius:14px;color:white;font-size:15px;font-weight:600;background:#7fbfa9;visibility:hidden;transition:background .15s}.under.way{background:#b796e4}.under svg{transition:transform .15s}
 .swiping>.under{visibility:visible}.full>.under{background:#13896b}.full>.under.way{background:#7431c9}.full>.under svg{transform:scale(1.3)}
+.flow,.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0 4px}.nums{grid-template-columns:1fr 1fr}.flow div,.nums div{background:var(--soft2);border-radius:13px;padding:11px 10px;font-size:12px;color:var(--t4);line-height:1.35}.flow b,.nums b{display:block;font-size:18px;color:var(--ink);letter-spacing:-.02em;margin-bottom:2px}.flow b.gain{color:var(--green)}.nums small{margin:0;font-size:12px}
+.mk .pr b.ask{color:var(--t2);font-weight:500}.rules{margin:12px 0 0;padding-left:19px;display:grid;gap:9px;font-size:14px;line-height:1.45;color:var(--t4)}.linked small{font-weight:400}
 [data-tema=oscuro] .seg button.sel{background:#3a4680}[data-tema=oscuro] .hero{border:1px solid #2b3c80}
 @media(max-width:360px){.round{width:38px}.wrap.bar strong{font-size:20px}}
 </style></head><body>
@@ -162,13 +164,13 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:14px;font-weig
 // ---------- Datos y cálculo (importes siempre en céntimos) ----------
 // Movimiento: {id, t: tipo, name, date 'AAAA-MM-DD', n: unidades, a: céntimos por unidad, ref: id de la compra (solo ventas), c: alta en ms,
 //   o: detalles opcionales, f: ids de las fotos, raw: ficha original importada}
-// Tipos: 0 compra, 1 venta, 2 gasto, 3 retirada, 4 aportación, 5 traspaso, 6 saldo inicial o corregido, 7 me prestan, 8 devuelvo, 9 gasto recurrente (plantilla), 10 perfil
+// Tipos: 0 compra, 1 venta, 2 gasto, 3 retirada, 4 aportación, 5 traspaso, 6 saldo inicial o corregido, 7 me prestan, 8 devuelvo, 9 gasto recurrente (plantilla), 10 perfil, 11 informe de Wallapop (o.informe)
 // En «o»: pago {rev,wal,efe} = de dónde sale o dónde entra el dinero. Sin «pago», el movimiento no toca la cartera (así están todos los anteriores a ella).
 //   compra: padre (subartículo de esa compra), precio (al que se quiere vender), situacion ('camino'|'reservado'; sin ella, está en casa) · venta: lote (las ventas del mismo lote comparten este id; el pago va en la primera)
 //   gasto: rec y mes (cobro de un recurrente) · traspaso: desde, hacia · saldo: cta, d (diferencia con signo)
 //   recurrente: modo 'variable'|'fijo', dia, inicio, cta, off (día en que se pausó), saltos [meses que no se cobran]
-const types=['Compra','Venta','Gasto','Retirada','Aportación','Traspaso','Saldo corregido','Préstamo','Devolución','Recurrente','Perfil']
-const icons=['shopping-bag','tag','receipt-text','wallet','coins','arrow-left-right','pencil','user','user','repeat','user'], tint=[0,1,2,3,4,0,0,3,3,2,0]
+const types=['Compra','Venta','Gasto','Retirada','Aportación','Traspaso','Saldo corregido','Préstamo','Devolución','Recurrente','Perfil','Informe']
+const icons=['shopping-bag','tag','receipt-text','wallet','coins','arrow-left-right','pencil','user','user','repeat','user','store'], tint=[0,1,2,3,4,0,0,3,3,2,0,0]
 const tabs=['Inicio','Stock','Historial','Gastos','Mercado','Mi dinero'] // las páginas 2 y 5 se abren desde Inicio y desde la cartera
 const ACC={rev:['Revolut','var(--rev)'],wal:['Wallapop','#13896b'],efe:['Efectivo','#d9822b']}, SIGN=[-1,1,-1,-1,1,0,0,1,-1]
 const $=id=>document.getElementById(id)
@@ -283,8 +285,8 @@ function render(){
   if(page===1)renderItems();if(page===2)renderHistory()
   showSync()
 }
-const typing=()=>['q','filter','hmonth','mq'].includes(document.activeElement?.id)
-function softRender(){if(drag){late=true;return}if(!typing()){if(page===4)drawHead();else render()}else if(page===1)renderItems();else if(page===2)renderHistory()}
+const typing=()=>['q','filter','hmonth','mq','bq'].includes(document.activeElement?.id)
+function softRender(){if(drag){late=true;return}if(!typing()){if(page===4&&MK.src!=='bot')drawHead();else render()}else if(page===1)renderItems();else if(page===2)renderHistory()}
 const parts=l=>`<div class="break${l.length>3?' four':''}">${l.map(([x,v])=>`<div>${x}<b>${amount(v)}</b></div>`).join('')}</div>`
 const empty=(t,b='')=>`<div class="empty"><span>${icon('inbox',27)}</span><b>${t}</b>${b}</div>`
 const eye=()=>`<button data-hide aria-label="Ocultar o mostrar importes">${icon(hide?'eye-off':'eye',18)}</button>`
@@ -767,7 +769,8 @@ const isPic=d=>typeof d==='string'&&/^data:image\/(jpeg|png|webp);base64,[A-Za-z
 $('file').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return
   try{
-    const v=JSON.parse(await f.text()), list=Array.isArray(v)?v:v.rows, extra=Object.entries(v.fotos||{}).filter(([,d])=>isPic(d))
+    const v=JSON.parse(await f.text());if(okReport(v))return await loadReport(v)
+    const list=Array.isArray(v)?v:v.rows, extra=Object.entries(v.fotos||{}).filter(([,d])=>isPic(d))
     if(list){
       if(!Array.isArray(list)||!list.every(r=>r&&r.id&&Number.isInteger(r.t)&&r.t>=0&&r.t<types.length&&Number.isInteger(r.n)&&r.n>0&&Number.isSafeInteger(r.a)&&r.a>=0&&/^\d{4}-\d\d-\d\d$/.test(r.date)))throw Error()
       if(rows.length&&!confirm(`Se sustituirán los ${rows.length} movimientos actuales por los ${list.length} de la copia. ¿Continuar?`))return
@@ -825,7 +828,7 @@ try{const v=JSON.parse(sessionStorage.getItem('vuelta.vista'));sessionStorage.re
 // ---------- Mercado: los datos de la web de Precios ----------
 // Lee ../data.enc.json (el mismo archivo cifrado de Precios) y lo abre aquí con su contraseña. Es solo una guía: no escribe nada ni toca stock o dinero.
 // Para ampliarlo: añade una función a MK_TOP (encima de la lista) o a MK_CARD (dentro de cada producto); recibe los datos y devuelve HTML.
-const MK={env:null,data:null,list:[],cats:[],q:'',cat:'',state:'',open:'',offer:'',gain:40,roi:20}, MKEY='precios.key' // misma clave guardada que usa Precios
+const MK={env:null,data:null,list:[],cats:[],q:'',cat:'',state:'',open:'',sell:0,src:localStorage.getItem('vuelta.mercado')||'bot',bq:'',bcat:'',gain:40,roi:20}, MKEY='precios.key' // misma clave guardada que usa Precios
 {const n=k=>parseInt(localStorage.getItem(k),10),g=n('precios.ganancia'),r=n('precios.roi');if(g>=0)MK.gain=g;if(r>=0)MK.roi=r}
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0))
 const eur=n=>Math.round(n).toLocaleString('es-ES')+' €'
@@ -873,7 +876,9 @@ function buildMarket(data){
 function activity(sales){const age=s=>(MK.end-stamp(s.date))/DAY, d=sales.filter(s=>s.date), c=d.filter(s=>age(s)<30).length, prev=d.filter(s=>age(s)>=30&&age(s)<60).length;return {c,prev,lvl:c>=6?3:c>=3?2:c?1:0}}
 const actHtml=a=>`<span class="act3 l${a.lvl}"><svg width="14" height="12" aria-hidden="true"><rect y="8" width="3" height="4" rx="1"/><rect x="5.5" y="4" width="3" height="8" rx="1"/><rect x="11" width="3" height="12" rx="1"/></svg>${['Sin ventas este mes','Se mueve poco','Se mueve','Se mueve mucho'][a.lvl]}</span>`
 // Lo máximo que puedes pagar para cumplir a la vez tu ganancia y tu ROI mínimos (misma regla que Precios)
-function buyAt(sell){const b=Math.floor(Math.min(sell-MK.gain,sell/(1+MK.roi/100)));return b<sell*.3?null:{b,g:sell-b,roi:Math.round((sell-b)/b*100)}}
+// En Wallapop manda el filtro del informe (sus mínimos); en Comunidad, «Tu margen»
+const limits=()=>{const t=MK.src==='bot'&&report()?.tuyo;return t?{gain:+t.gana[0],roi:+t.roi[0]}:MK}
+function buyAt(sell){const L=limits(), b=Math.floor(Math.min(sell-L.gain,sell/(1+L.roi/100)));return b<sell*.3?null:{b,g:sell-b,roi:Math.round((sell-b)/b*100)}}
 const shortDay=t=>new Date(t).toLocaleDateString('es-ES',{day:'numeric',month:'short',timeZone:'UTC'})
 const longDay=d=>new Date(stamp(d)).toLocaleDateString('es-ES',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
 function weeksHtml(sales){
@@ -895,14 +900,16 @@ function drawMarketList(){
   const l=mkMatch();if(!$('mk-list'))return
   $('mk-list').innerHTML=(MK.q?'':MK_TOP.map(f=>f(l)).join(''))+(MK.cats.map(c=>{const ps=l.filter(p=>p.cat===c.id).sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true}));return ps.length?`<section class="records gap"><div class="heading" style="margin:0"><h2>${esc(c.name)}</h2><small>${plural(ps.length,'producto','productos')}</small></div>${ps.map(mkRow).join('')}</section>`:''}).join('')||`<section class="gap">${empty('Nada coincide con esa búsqueda')}</section>`)
 }
+const segMarket=()=>`<div class="seg two" role="group" aria-label="De dónde salen los precios" style="margin-bottom:16px">${[['bot','Wallapop'],['com','Comunidad']].map(([k,x])=>`<button data-msrc="${k}" class="${MK.src===k?'sel':''}" aria-pressed="${MK.src===k}">${x}</button>`).join('')}</div>`
 function renderMarket(){
   drawHead();$('title').textContent=tabs[4];$('back').hidden=true
+  if(MK.src==='bot')return renderBot()
   if(!MK.data){
-    $('view').innerHTML=MK.state?`<section><p class="muted">${esc(MK.state)}</p></section>`:!MK.env?'<p class="muted">Cargando precios…</p>':`<section style="max-width:460px"><form id="mk-form" style="padding:0;width:100%;border-radius:0;max-height:none"><h2>Entra con tu contraseña de Precios</h2><p class="muted">Son los mismos datos que tu web de Precios: van cifrados y sin la contraseña no se ven.</p><input name="username" autocomplete="username" value="precios" readonly hidden><label>Contraseña<input id="mk-pw" type="password" autocomplete="current-password"></label><label class="check"><input id="mk-keep" type="checkbox" checked>Recordar en este dispositivo</label><p class="msg" id="formmsg" role="alert" hidden></p><button class="primary" id="mk-go">Entrar</button></form></section>`
+    $('view').innerHTML=segMarket()+(MK.state?`<section><p class="muted">${esc(MK.state)}</p></section>`:!MK.env?'<p class="muted">Cargando precios…</p>':`<section style="max-width:460px"><form id="mk-form" style="padding:0;width:100%;border-radius:0;max-height:none"><h2>Entra con tu contraseña de Precios</h2><p class="muted">Son los mismos datos que tu web de Precios: van cifrados y sin la contraseña no se ven.</p><input name="username" autocomplete="username" value="precios" readonly hidden><label>Contraseña<input id="mk-pw" type="password" autocomplete="current-password"></label><label class="check"><input id="mk-keep" type="checkbox" checked>Recordar en este dispositivo</label><p class="msg" id="formmsg" role="alert" hidden></p><button class="primary" id="mk-go">Entrar</button></form></section>`)
     return
   }
   const real=MK.data.sales.filter(s=>!expected(s)).length
-  $('view').innerHTML=`<p class="muted" style="margin:-8px 0 14px">${plural(real,'venta','ventas')} de la comunidad, actualizado el ${longDay(MK.data.updated)}.</p>
+  $('view').innerHTML=segMarket()+`<p class="muted" style="margin:0 0 14px">${plural(real,'venta','ventas')} de la comunidad, actualizado el ${longDay(MK.data.updated)}.</p>
 <label class="find">${icon('search',19)}<input id="mq" type="search" placeholder="Busca: ps5 slim, iphone 13…" aria-label="Buscar en Mercado" autocomplete="off" autocorrect="off" value="${esc(MK.q)}"></label>
 <div class="chips" role="group" aria-label="Categorías">${[{id:'',name:'Todo'},...MK.cats].map(c=>`<button data-mcat="${esc(c.id)}" aria-pressed="${MK.cat===c.id}">${esc(c.name)} <i>${MK.list.filter(p=>!c.id||p.cat===c.id).length}</i></button>`).join('')}</div>
 <div id="mk-list"></div>
@@ -920,21 +927,83 @@ const MK_CARD=[
   p=>p.n?`<h3>${p.n===1?'La venta':`Las ${p.n} ventas`}</h3><table class="tb"><thead><tr><th>Fecha</th><th>Origen</th><th>Precio</th></tr></thead><tbody>${p.sales.map(s=>`<tr><td>${mDay(s)}</td><td>${esc(SRC[s.src]||s.src||'')}${s.buy!=null?`, compró a ${eur(s.buy)}`:''}${mNote(s)}</td><td>${eur(s.price)}</td></tr>`).join('')}</tbody></table>`:'',
   p=>p.exps.length?`<h3>Ventas esperadas</h3><p class="hint" style="margin:0">Lo que esperan sacarle quienes lo han comprado.</p><table class="tb"><thead><tr><th>Fecha</th><th>Compra</th><th>Esperada</th></tr></thead><tbody>${p.exps.map(s=>`<tr><td>${mDay(s)}${mNote(s)}</td><td>${s.buy!=null?eur(s.buy):'–'}</td><td>${eur(s.price)}</td></tr>`).join('')}</tbody></table>`:''
 ]
-function mkOpen(id){const p=MK.list.find(p=>p.id===id);if(!p)return;MK.open=id;modal(p.name,MK_CARD.map(f=>f(p)).join(''))}
+function mkOpen(id){const p=MK.list.find(p=>p.id===id);if(!p)return;MK.sell=p.ref;modal(p.name,MK_CARD.map(f=>f(p)).join(''))}
 function verdict(v){
-  const p=MK.list.find(p=>p.id===MK.open), o=cents(v)/100, el=$('mk-verdict');if(!p||!(o>0))return el.innerHTML=''
-  const g=p.ref-o, roi=g/o*100, a=g>=MK.gain, b=roi>=MK.roi, at=`Vendiéndolo a ${eur(p.ref)}`
-  el.innerHTML=`<div class="verdict${a&&b?' ok':''}"><b>${a&&b?'Compensa.':'No compensa.'}</b> ${g<0?`${at} perderías ${eur(-g)}.`:`${at} ganarías ${eur(g)}, un ROI del ${Math.round(roi)} %.${a?'':` Tu mínimo son ${eur(MK.gain)}.`}${b?'':` Tu ROI mínimo es del ${MK.roi} %.`}`}</div>`
+  const p={ref:MK.sell}, o=cents(v)/100, el=$('mk-verdict');if(!p.ref||!(o>0))return el.innerHTML=''
+  const g=p.ref-o, roi=g/o*100, L=limits(), a=g>=L.gain, b=roi>=L.roi, at=`Vendiéndolo a ${eur(p.ref)}`
+  el.innerHTML=`<div class="verdict${a&&b?' ok':''}"><b>${a&&b?'Compensa.':'No compensa.'}</b> ${g<0?`${at} perderías ${eur(-g)}.`:`${at} ganarías ${eur(g)}, un ROI del ${Math.round(roi)} %.${a?'':` Tu mínimo son ${eur(L.gain)}.`}${b?'':` Tu ROI mínimo es del ${L.roi} %.`}`}</div>`
+}
+// ---------- Mercado: informe de Wallapop ----------
+// Se carga desde un archivo (botón «Cargar informe») y se guarda como un apunte más (id 'mercado'), así que se sincroniza con tu repositorio privado. Nunca va en este código, que es público.
+// Formato: {app:'anbu-mercado', fecha, fuente, cifras, cats:[{id,n,flujo:[chollos/día, beneficio, %, horas],avisos}], items:[{c,n,e,fuera,bat,m,t}], tuyo}
+//   m = precios separados por estado; t = todas las ventas juntas. En los dos: v ventas, p precio, r rango, d días en venderse, s % vendido en 7 días, al a la venta, ped precio pedido
+const report=()=>get('mercado')?.o.informe
+const dec=n=>Number(n).toLocaleString('es-ES'), span=r=>r?r[0]===r[1]?eur(r[0]):`${dec(r[0])}–${eur(r[1])}`:''
+const best=x=>x.t?.p?x.t:x.m?.p?x.m:null, weak=q=>q&&q.v<5
+function botRow(x,i){
+  const q=best(x), any=x.m||x.t, facts=q?[plural(q.v,'venta','ventas'),q.r?'normal '+span(q.r):'',q.d?dec(q.d)+' días':''].filter(Boolean).join(' · '):'Sin ventas, solo lo que piden'
+  return `<button class="mk" data-bot="${i}"><span><span class="nm">${esc(x.n)}</span>${x.e==='Con avería'?' <span class="chip part" style="margin:0">Con avería</span>':''}<small>${facts}</small>${weak(q)?'<span class="chip part">Dato flojo</span> ':''}${x.fuera?'<span class="chip">No es lo tuyo</span>':''}</span><span class="pr"><small>${q?'Se vende a':any?.ped?'Piden':''}</small><b class="${q?'':'ask'}">${q?eur(q.p):any?.ped?eur(any.ped):'—'}</b></span>${q?`<span class="buy">${buyLine({ref:q.p,n:1})}</span>`:''}</button>`
+}
+const flow=c=>c.flujo?`<div class="flow"><div><b>${dec(c.flujo[0])}</b>chollos al día</div><div><b class="gain">+${eur(c.flujo[1])}</b>beneficio típico</div><div><b>${dec(c.flujo[2])} %</b>vuela en ${dec(c.flujo[3])} h</div></div>`:''
+function botList(){
+  const R=report();if(!R||!$('bot-list'))return
+  const w=plain(MK.bq).split(/\s+/).filter(Boolean), hit=x=>w.every(t=>plain(x.n+' '+(x.e||'')).replace(/·/g,'').includes(t)||plain(x.n).replace(/\s+/g,'').includes(t))
+  const block=c=>{const l=R.items.map((x,i)=>[x,i]).filter(([x])=>x.c===c.id&&hit(x)).sort((a,b)=>!!a[0].fuera-!!b[0].fuera);return l.length?`<section class="records gap"><h2>${esc(c.n)}</h2>${w.length?'':flow(c)+(c.avisos||[]).map(a=>`<p class="hint">${esc(a)}</p>`).join('')}${l.map(([x,i])=>botRow(x,i)).join('')}</section>`:''}
+  $('bot-list').innerHTML=w.length?R.cats.map(block).join('')||`<section class="gap">${empty('Nada coincide con esa búsqueda')}</section>`:MK.bcat==='tuyo'?mineHtml(R.tuyo):MK.bcat?R.cats.filter(c=>c.id===MK.bcat).map(block).join(''):sumHtml(R)
+}
+function sumHtml(R){
+  const l=R.cats.filter(c=>c.flujo).sort((a,b)=>b.flujo[0]-a.flujo[0])
+  return `<section class="gap"><h2>Dónde está el dinero esta semana</h2>${l.map(c=>`<button class="linked" data-bcat="${esc(c.id)}" style="min-height:58px"><span>${esc(c.n)}<small>${dec(c.flujo[0])} chollos al día · ${dec(c.flujo[2])} % vuela en ${dec(c.flujo[3])} h</small></span><b class="gain">+${eur(c.flujo[1])}</b>${icon('right',17)}</button>`).join('')}<p class="hint">A la derecha, el beneficio típico de un chollo. Fíjate también en cuántos salen al día: mucho beneficio con pocos chollos es esperar.</p></section>
+<section class="gap"><h2>El informe en números</h2><div class="nums">${(R.cifras||[]).map(([a,b,c])=>`<div><b>${esc(b)}</b>${esc(a)}${c?`<small>${esc(c)}</small>`:''}</div>`).join('')}</div></section>
+<section class="gap"><h2>Cómo leerlo</h2>${R.tuyo?`<p class="hint">«Comprar hasta» usa tu filtro: ganar ${eur(limits().gain)} o más y un ROI del ${limits().roi} % o más.</p>`:''}<p class="hint">«Se vende a» usa la muestra con más ventas. Con menos de 5 lo marco como dato flojo.</p><p class="hint">Lo que piden es una oferta, no una venta: suele quedar por encima de lo que se cierra.</p></section>`
+}
+function mineHtml(t){
+  if(!t)return ''
+  return `<section class="gap"><h2>Tu filtro</h2><div class="pair"><div>Ganar mínimo<b>${span(t.gana)}</b></div><div>ROI mínimo<b>${t.roi.map(dec).join('–')} %</b></div></div><p class="hint">Se tienen que cumplir los dos a la vez.</p></section>
+<section class="records gap"><h2>A cuánto compras y vendes</h2>${t.modelos.map(([n,c,v,ref])=>`<div class="mk"><span><span class="nm">${esc(n)}</span><small>${c?'Compras a '+span(c):'Sin precio de compra'}</small></span><span class="pr"><small>Vendes a</small><b>${span(v)}</b></span>${ref?`<span class="buy">Vendiendo a ${eur(ref)}, paga hasta ${t.roi.map(x=>`<b>${money(Math.floor(ref*1e4/(100+x)))}</b> <span class="n0">(ROI ${dec(x)} %)</span>`).join(' o ')}</span>`:''}</div>`).join('')}</section>
+<section class="gap"><h2>Tus reglas</h2><ul class="rules">${t.notas.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></section>
+<section class="records gap"><h2>Ventas tuyas de referencia</h2>${t.ventas.map(([n,c,v,x])=>`<div class="mk"><span><span class="nm">${esc(n)}</span><small>Costó ${esc(c)}</small></span><span class="pr"><small>Vendido por</small><b style="font-size:16px">${esc(v)}</b></span><span class="buy">${esc(cap(x))}</span></div>`).join('')}<p class="hint">Apuntadas el ${longDay(t.fecha)}.</p></section>`
+}
+function renderBot(){
+  const R=report()
+  if(!R){$('view').innerHTML=segMarket()+`<section><h2>Informe de Wallapop</h2><p class="muted" style="margin:10px 0 16px">Carga el archivo del informe y lo verás aquí, en todos tus dispositivos sincronizados. Es solo una guía: no toca tu stock ni tu dinero.</p><button class="primary" id="import">Cargar informe</button></section>`;return}
+  const age=Math.round((stamp(today())-stamp(R.fecha))/DAY)
+  $('view').innerHTML=segMarket()+`<p class="muted" style="margin:0 0 14px">${esc(R.fuente||'Wallapop')}, ${longDay(R.fecha)}${age>13?`. Tiene ${age} días: puede haber cambiado`:''}.</p>
+<label class="find">${icon('search',19)}<input id="bq" type="search" placeholder="Busca: switch oled, iphone 13…" aria-label="Buscar en el informe" autocomplete="off" autocorrect="off" value="${esc(MK.bq)}"></label>
+<div class="chips" role="group" aria-label="Categorías">${[{id:'',n:'Resumen'},...(R.tuyo?[{id:'tuyo',n:'Tus números'}]:[]),...R.cats].map(c=>`<button data-bcat="${esc(c.id)}" aria-pressed="${MK.bcat===c.id}">${esc(c.n)}</button>`).join('')}</div>
+<div id="bot-list"></div><div class="btns gap" style="margin-bottom:30px"><button class="soft" id="import">${icon('refresh',17)}Cargar otro informe</button></div>`
+  botList()
+}
+function botOpen(i){
+  const x=report()?.items[i];if(!x)return
+  const q=best(x);MK.sell=q?.p||0
+  const line=(a,b)=>b||b===0?`<tr><td>${a}</td><td>${b}</td></tr>`:''
+  const side=(s,t,why)=>s?`<h3>${t}</h3><p class="hint" style="margin:0 0 4px">${why}</p><table class="tb"><tbody>${line('Se vende a',s.p?eur(s.p):'Sin ventas')}${line('Ventas que cuentan',s.v+(s.v&&s.v<5?' (flojo)':''))}${line('Rango normal',span(s.r))}${line('Mínimo y máximo',span(s.mm))}${line('Tarda en venderse',s.d?dec(s.d)+' días':'')}${line('Vendido en 7 días o menos',s.s!=null?dec(s.s)+' %':'')}${line('Acaban vendiéndose',s.se?dec(s.se)+' %':'')}${line('Rebaja media',s.reb?eur(s.reb):'')}${line('Anuncios a la venta',s.al)}${line('Piden ahora',s.ped?eur(s.ped):'')}</tbody></table>`:''
+  const b=q&&buyAt(q.p)
+  modal(x.n,`<p class="muted">${esc([x.e,x.fuera?'no es lo tuyo':''].filter(Boolean).join(' · '))}</p>${q?`<div class="pair"><div>${b?`Comprar hasta<b>${eur(b.b)}</b>ganas ${eur(b.g)}, ROI ${b.roi} %`:'Comprar<b>No compensa</b>con tu margen'}</div><div>Se vende a<b>${eur(q.p)}</b>${plural(q.v,'venta','ventas')}</div></div>${weak(q)?'<p class="hint bad">Hay muy pocas ventas: tómalo como orientativo.</p>':''}<h3>¿Te lo ofrecen? Pon el precio</h3><input id="mk-offer" inputmode="decimal" autocomplete="off" placeholder="0 €" aria-label="Precio que te piden"><div id="mk-verdict" aria-live="polite"></div>`:'<p class="hint">No hay ventas que cuenten, así que no hay precio de venta fiable.</p>'}
+${side(x.t,'Todas las ventas','Muestra grande, sin separar si está bien o averiado.')}${side(x.m,x.e?'Solo «'+esc(x.e)+'»':'Mercado','Separado por estado, con menos ventas.')}
+${x.bat?`<h3>Según la batería</h3><table class="tb"><tbody>${x.bat.map(([a,p,v])=>`<tr><td>${esc(a)}<small>${plural(v,'venta','ventas')}</small></td><td>${eur(p)}</td></tr>`).join('')}</tbody></table>`:''}`)
+}
+const okReport=v=>v?.app==='anbu-mercado'&&/^\d{4}-\d\d-\d\d$/.test(v.fecha)&&Array.isArray(v.items)&&Array.isArray(v.cats)&&(!v.tuyo||[v.tuyo.gana,v.tuyo.roi].every(l=>Array.isArray(l)&&l.every(Number.isFinite)))&&v.items.every(x=>[x.m,x.t].every(q=>!q||Object.values(q).flat().every(Number.isFinite))&&(x.bat||[]).every(b=>b.slice(1).every(Number.isFinite)))&&v.cats.every(c=>(c.flujo||[]).every(Number.isFinite))
+async function loadReport(v){
+  const old=get('mercado'), was=old?.o.informe
+  if(was&&was.fecha>v.fecha&&!confirm(`Este informe es del ${longDay(v.fecha)} y el que tienes es más nuevo. ¿Cambiarlo?`))return
+  await save([{...(old||fresh({id:'mercado',t:11,name:'Informe de Wallapop'})),date:v.fecha,o:{informe:v}}])
+  MK.src='bot';MK.bcat='';MK.bq='';nav(4)
 }
 function marketClick(b){
   const d=b.dataset
   if(d.mk!==undefined)mkOpen(d.mk)
+  else if(d.bot!==undefined)botOpen(+d.bot)
+  else if(d.msrc){MK.src=d.msrc;localStorage.setItem('vuelta.mercado',d.msrc);renderMarket()}
+  else if(d.bcat!==undefined){MK.bcat=d.bcat;MK.bq='';const x=document.querySelector('.chips').scrollLeft;renderBot();const c=document.querySelector('.chips'),on=c.querySelector('[aria-pressed=true]');c.scrollLeft=x;if(on.offsetLeft<x||on.offsetLeft+on.offsetWidth>x+c.clientWidth)c.scrollLeft=on.offsetLeft-20;if(!b.closest('.chips'))scrollTo(0,0)}
   else if(d.mcat!==undefined){MK.cat=d.mcat;const x=b.parentNode.scrollLeft;renderMarket();document.querySelector('.chips').scrollLeft=x}
   else if(d.week!==undefined){const w=b.parentNode;w.classList.add('pick');w.querySelectorAll('button').forEach(x=>x.classList.toggle('cur',x===b));w.parentNode.querySelector('.wk').textContent=d.week}
   else if('lock' in d)lockMarket()
 }
 function marketInput(t){
-  if(t.id==='mq'){MK.q=t.value;drawMarketList()}
+  if(t.id==='bq'){MK.bq=t.value;botList()}
+  else if(t.id==='mq'){MK.q=t.value;drawMarketList()}
   else if(t.id==='mk-offer')verdict(t.value)
   else if(t.dataset.mpref){const v=parseInt(t.value,10);if(v>=0){MK[t.dataset.mpref]=v;localStorage.setItem(t.dataset.mpref==='gain'?'precios.ganancia':'precios.roi',v);drawMarketList()}}
   else return t.id==='mk-pw'||t.id==='mk-keep'
