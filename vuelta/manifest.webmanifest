@@ -1,15 +1,15 @@
 {
- "name": "Anbu",
- "short_name": "Anbu",
+ "name": "ANBU",
+ "short_name": "ANBU",
  "lang": "es",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
- "background_color": "#f6f7fb",
+ "background_color": "#f6f6f8",
  "theme_color": "#ffffff",
  "icons": [
   {
-   "src": "icon.png?v=3",
+   "src": "icon.png?v=4",
    "sizes": "512x512",
    "type": "image/png"
   }
