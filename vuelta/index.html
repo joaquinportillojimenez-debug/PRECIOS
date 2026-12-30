@@ -107,7 +107,7 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:14px;font-weig
 /* Margen de la barra, situación del artículo y deslizar */
 @media(max-width:700px){nav{padding:8px max(12px,env(safe-area-inset-right)) max(env(safe-area-inset-bottom),9px) max(12px,env(safe-area-inset-left));gap:4px}}
 .chip{background:var(--grey);color:var(--t5)}.chip.way{background:var(--purpleb);color:var(--purple)}.chip.held{background:var(--blueb2);color:var(--blue3)}.tags{display:flex;flex-wrap:wrap;gap:0 6px}
-.sell.got{background:var(--purpleb);color:var(--purple)}.records .chips{margin:0 0 6px;gap:6px}.records .chips button{padding:0 10px;font-size:13px;gap:7px}
+.sell.got{background:var(--purpleb);color:var(--purple)}
 .swipe{position:relative;overflow:hidden;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.swipe img{-webkit-user-drag:none}.swipe>.item{position:relative;background:var(--card)}
 .swipe+.swipe,.fam+.swipe,.swipe+.fam{border-top:1px solid var(--l3)}
 .under{position:absolute;inset:0;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding-right:18px;border-radius:14px;color:white;font-size:15px;font-weight:600;background:#7fbfa9;visibility:hidden;transition:background .15s}.under.way{background:#b796e4}.under svg{transition:transform .15s}
@@ -255,7 +255,7 @@ function autoFixed(){
 }
 
 // ---------- Estado ----------
-let rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, hmonth='', query='', edit=null, busy=false, view=0, picFor=null, sel=null, submit=null, shown=15, spot='', drag=null, late=false // view: 0 en stock, 1 vendidos, 2 todos
+let rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, hmonth='', query='', edit=null, busy=false, view=0, picFor=null, sel=null, submit=null, shown=15, drag=null, late=false // view: 0 en stock, 1 vendidos, 2 todos
 
 function calc(){
   const all=rows.filter(r=>r.t<9).sort(newest)
@@ -321,7 +321,7 @@ const gain=v=>`<small class="${v<0?'loss':'gain'}">${hide?'••••':(v>0?'+
 function stockPage(){
   const c=calc()
   return `<div class="seg" role="group" aria-label="Qué artículos ver">${[['En stock',c.stock],['Vendidos',c.sold],['Todos',c.items]].map(([x,l],i)=>`<button data-view="${i}" class="${view===i?'sel':''}" aria-pressed="${view===i}">${x}<i>${l.length}</i></button>`).join('')}</div>
-<section class="records gap"><div class="heading"><h2>Artículos</h2>${view===0&&c.stock.length&&!sel?`<button class="soft" data-do="pick">${icon('layers',17)}Vender lote</button>`:''}</div><div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar por nombre o nota" aria-label="Buscar" value="${esc(query)}"></label></div>${view===0?`<div class="chips" role="group" aria-label="Situación">${[['','Todo'],...WHERE].map(([k,x])=>`<button data-spot="${k}" aria-pressed="${spot===k}">${x} <i>${c.stock.filter(p=>!k||where(p)===k).length}</i></button>`).join('')}</div>`:''}<div id="list"></div></section><div id="selbar"></div>`
+<section class="records gap"><div class="heading"><h2>Artículos</h2>${view===0&&c.stock.length&&!sel?`<button class="soft" data-do="pick">${icon('layers',17)}Vender lote</button>`:''}</div><div class="tools"><label>${icon('search',17)}<input id="q" placeholder="Buscar por nombre o nota" aria-label="Buscar" value="${esc(query)}"></label></div><div id="list"></div></section><div id="selbar"></div>`
 }
 // Una ficha con foto. En «Vendidos» r es la venta; en las otras dos vistas, la compra.
 function item(r,inside){
@@ -349,14 +349,14 @@ function renderItems(){
     html=list.length?`<p class="sumline"><span>Vendido <b>${amount(sum(list))}</b></span><span>Ganado, sin contar gastos <b>${amount(sum(list)-sum(list,costOf))}</b></span></p>`:''
     for(const r of list){const l=r.o.lote;if(!l)html+=item(r);else if(!done.has(l)){done.add(l);html+=lotItem(c.sold.filter(x=>x.o.lote===l))}}
   }else{
-    const base=[c.stock.filter(p=>!spot||where(p)===spot),,c.items][view], inBase=new Set(base.map(r=>r.id)), up=r=>{const p=parent(r);return p&&inBase.has(p.id)?p:null}
+    const base=[c.stock,,c.items][view], inBase=new Set(base.map(r=>r.id)), up=r=>{const p=parent(r);return p&&inBase.has(p.id)?p:null}
     for(const r of base.filter(r=>!up(r))){
       const k=kids(r.id).filter(x=>inBase.has(x.id)), show=hit(r)?k:k.filter(hit)
       if(!hit(r)&&!show.length)continue
       html+=show.length?`<div class="fam">${item(r)}<div class="kids">${show.map(x=>item(x,true)).join('')}</div></div>`:item(r)
     }
   }
-  $('list').innerHTML=html||empty(query||(view===0&&spot)?'No hay nada aquí':['No hay productos en stock','Todavía no has vendido nada','Todavía no hay artículos'][view],'<button class="link" data-add="0">+ Añadir compra</button>')
+  $('list').innerHTML=html||empty(query?'Sin resultados':['No hay productos en stock','Todavía no has vendido nada','Todavía no hay artículos'][view],'<button class="link" data-add="0">+ Añadir compra</button>')
   $('selbar').innerHTML=sel&&view===0?`<div class="selbar"><span>${sel.size?`${sel.size} ${sel.size===1?'elegido':'elegidos'}<small>Costaron ${amount(sum([...sel].map(get).filter(Boolean),p=>p.a))}</small>`:'Elige 2 o más'}</span><button data-do="unpick">Cancelar</button><button class="go" data-do="lot"${sel.size<2?' disabled':''}>Vender juntos</button></div>`:''
 }
 
@@ -384,7 +384,7 @@ function walletPage(){
 ${w.owe.length?`<section class="records"><h2>Dinero prestado</h2>${w.owe.map(o=>`<div class="row act"><button data-pay-back="${esc(o.name)}">${badge(7)}<div>${esc(o.name)}<small>Te queda por devolver</small></div><b>${amount(o.v)}</b></button><button class="soft" data-pay-back="${esc(o.name)}">Devolver</button></div>`).join('')}</section>`:''}
 <section class="records" style="margin-bottom:30px"><h2>Entradas y salidas</h2>${L.slice(0,shown).map(move).join('')||'<p class="muted" style="margin-top:10px">Aquí verás cada euro que entra y sale desde que pongas tus saldos.</p>'}${L.length>shown?'<button class="link" data-do="older" style="min-height:44px">Ver más</button>':''}</section>`
 }
-function nav(i,f=-1,m=''){page=i;view=0;filter=f;hmonth=m;query='';spot='';sel=null;shown=15;render();scrollTo(0,0);if(i===4)openMarket()}
+function nav(i,f=-1,m=''){page=i;view=0;filter=f;hmonth=m;query='';sel=null;shown=15;render();scrollTo(0,0);if(i===4)openMarket()}
 function note(t){$('note').textContent=t;$('note').hidden=!t}
 
 // ---------- Ventanas y guardado ----------
@@ -666,7 +666,6 @@ document.addEventListener('click',ev=>{
   else if(d.open!==undefined)open(d.open)
   else if(d.view!==undefined){view=+d.view;sel=null;render()}
   else if(d.step){month=addMonth(month,+d.step);render()}
-  else if(d.spot!==undefined){spot=d.spot;const x=b.parentNode.scrollLeft;render();document.querySelector('.chips').scrollLeft=x}
   else if(d.got!==undefined)run(()=>arrive(d.got))
   else if(d.where){if(d.where==='casa')delete edit.o.situacion;else edit.o.situacion=d.where;$('spots').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}
   else if(d.tick!==undefined){sel.has(d.tick)?sel.delete(d.tick):sel.add(d.tick);renderItems()}
