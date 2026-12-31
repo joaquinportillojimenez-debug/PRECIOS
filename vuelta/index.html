@@ -172,15 +172,15 @@ nav .plus span{color:var(--uva)}.selbar{background:var(--uva)}.selbar .go{backgr
 // ---------- Datos y cálculo (importes siempre en céntimos) ----------
 // Movimiento: {id, t: tipo, name, date 'AAAA-MM-DD', n: unidades, a: céntimos por unidad, ref: id de la compra (solo ventas), c: alta en ms,
 //   o: detalles opcionales, f: ids de las fotos, raw: ficha original importada}
-// Tipos: 0 compra, 1 venta, 2 gasto, 3 retirada, 4 aportación, 5 traspaso, 6 saldo inicial o corregido, 7 me prestan, 8 devuelvo, 9 gasto recurrente (plantilla), 10 perfil, 11 informe de Wallapop (o.informe), 12 anotación de la cartera (o.texto)
+// Tipos: 0 compra, 1 venta, 2 gasto, 3 retirada, 4 aportación, 5 traspaso, 6 saldo inicial o corregido, 7 debo (me prestan), 8 lo devuelvo, 9 gasto recurrente (plantilla), 10 perfil, 11 informe de Wallapop (o.informe), 12 anotación de la cartera (o.texto), 13 me deben, 14 me lo pagan
 // En «o»: pago {rev,wal,efe} = de dónde sale o dónde entra el dinero. Sin «pago», el movimiento no toca la cartera (así están todos los anteriores a ella).
 //   compra: padre (subartículo de esa compra), precio (al que se quiere vender), situacion ('camino'|'reservado'; sin ella, está en casa) · venta: lote (las ventas del mismo lote comparten este id; el pago va en la primera)
 //   gasto: rec y mes (cobro de un recurrente) · traspaso: desde, hacia · saldo: cta, d (diferencia con signo)
 //   recurrente: modo 'variable'|'fijo', dia, inicio, cta, off (día en que se pausó), saltos [meses que no se cobran]
-const types=['Compra','Venta','Gasto','Retirada','Aportación','Traspaso','Saldo corregido','Préstamo','Devolución','Recurrente','Perfil','Informe','Anotación']
-const icons=['shopping-bag','tag','receipt-text','wallet','coins','arrow-left-right','pencil','user','user','repeat','user','store','pencil'], tint=[0,1,2,3,4,0,0,3,3,2,0,0,0]
+const types=['Compra','Venta','Gasto','Retirada','Aportación','Traspaso','Saldo corregido','Debo','Devolución','Recurrente','Perfil','Informe','Anotación','Me deben','Me pagan']
+const icons=['shopping-bag','tag','receipt-text','wallet','coins','arrow-left-right','pencil','user','user','repeat','user','store','pencil','user','user'], tint=[0,1,2,3,4,0,0,3,3,2,0,0,0,1,1]
 const tabs=['Inicio','Stock','Historial','Gastos','Mercado','Mi dinero'] // las páginas 2 y 5 se abren desde Inicio y desde la cartera
-const ACC={rev:['Revolut','var(--rev)'],wal:['Wallapop','#13896b'],efe:['Efectivo','#d9822b']}, SIGN=[-1,1,-1,-1,1,0,0,1,-1]
+const ACC={rev:['Revolut','var(--rev)'],wal:['Wallapop','#13896b'],efe:['Efectivo','#d9822b']}, SIGN=[-1,1,-1,-1,1,0,0,1,-1,0,0,0,0,-1,1], moves=r=>r.t<9||r.t===13||r.t===14
 const $=id=>document.getElementById(id)
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const icon=(n,s=20)=>`<svg class="i" width="${s}" height="${s}" aria-hidden="true"><use href="#i-${n}"/></svg>`
@@ -215,19 +215,19 @@ function effect(r){
   const out={rev:0,wal:0,efe:0}, put=(k,v)=>{if(k in out)out[k]+=v}
   if(r.t===5){put(r.o.desde,-r.a);put(r.o.hacia,r.a)}
   else if(r.t===6)put(r.o.cta,+r.o.d||0)
-  else if(r.t<9)for(const k in r.o.pago||{})put(k,SIGN[r.t]*r.o.pago[k])
+  else if(moves(r))for(const k in r.o.pago||{})put(k,SIGN[r.t]*r.o.pago[k])
   return out
 }
 function wallet(list=rows){
-  const w={rev:0,wal:0,efe:0}, owe={}
-  for(const r of list){const e=effect(r);for(const k in w)w[k]+=e[k];if(r.t===7||r.t===8){const k=r.name.trim().toLowerCase();owe[k]=owe[k]||{name:r.name,v:0};owe[k].v+=r.t===7?r.a:-r.a}}
-  const stock=sum(list.filter(r=>!r.t),p=>p.a*left(list,p)), debt=sum(Object.values(owe),o=>o.v)
-  return {...w,stock,owe:Object.values(owe).filter(o=>o.v),debt,total:w.rev+w.wal+w.efe+stock-debt,set:list.some(r=>r.t===6)}
+  const w={rev:0,wal:0,efe:0}, owe={}, due={}
+  for(const r of list){const e=effect(r);for(const k in w)w[k]+=e[k];if([7,8,13,14].includes(r.t)){const b=r.t<9?owe:due, k=r.name.trim().toLowerCase();b[k]=b[k]||{name:r.name,v:0};b[k].v+=r.t===7||r.t===13?r.a:-r.a}}
+  const stock=sum(list.filter(r=>!r.t),p=>p.a*left(list,p)), debt=sum(Object.values(owe),o=>o.v), lent=sum(Object.values(due),o=>o.v)
+  return {...w,stock,owe:Object.values(owe).filter(o=>o.v),due:Object.values(due).filter(o=>o.v),debt,lent,total:w.rev+w.wal+w.efe+stock-debt+lent,set:list.some(r=>r.t===6)}
 }
 // Historial: un apunte por movimiento. El lote sale como uno solo y los subartículos van dentro de su compra.
 function entries(){
   const out=[], lots={}
-  for(const r of rows.filter(r=>r.t<9&&r.t!==6&&!parent(r)).sort(newest)){
+  for(const r of rows.filter(r=>moves(r)&&r.t!==6&&!parent(r)).sort(newest)){
     const l=r.t===1&&r.o.lote
     if(l&&lots[l])lots[l].push(r);else{const g=[r];if(l)lots[l]=g;out.push(g)}
   }
@@ -267,14 +267,14 @@ function autoFixed(){
 let rows=[], ready=false, page=0, month=today().slice(0,7), hide=false, filter=-1, hmonth='', query='', edit=null, busy=false, view=0, picFor=null, sel=null, submit=null, shown=15, drag=null, late=false // view: 0 en stock, 1 vendidos, 2 todos
 
 function calc(){
-  const all=rows.filter(r=>r.t<9).sort(newest)
+  const all=rows.filter(moves).sort(newest)
   const stock=all.filter(r=>!r.t&&left(rows,r)>0), period=all.filter(r=>r.date.startsWith(month))
   const group=i=>period.filter(r=>r.t===i), total=i=>sum(group(i))
   const sold=all.filter(r=>r.t===1), tot=i=>sum(all.filter(r=>r.t===i)), cost=sum(group(1),costOf), costAll=sum(sold,costOf)
   return {all,stock,sold,items:all.filter(r=>!r.t),tot,costAll,profitAll:tot(1)-costAll-tot(2)+tot(4),period,group,total,cost,profit:total(1)-cost-total(2)+total(4)}
 }
 const amount=a=>hide?'••••':money(a)
-const display=r=>r.t===1?get(r.ref)?.name||types[1]:r.t===5?`${ACC[r.o.desde]?.[0]} → ${ACC[r.o.hacia]?.[0]}`:r.t===6?`${ACC[r.o.cta]?.[0]}: ${r.name||'saldo corregido'}`:r.t===7?'Te presta '+r.name:r.t===8?'Devuelves a '+r.name:r.name||types[r.t]
+const display=r=>r.t===1?get(r.ref)?.name||types[1]:r.t===5?`${ACC[r.o.desde]?.[0]} → ${ACC[r.o.hacia]?.[0]}`:r.t===6?`${ACC[r.o.cta]?.[0]}: ${r.name||'saldo corregido'}`:r.t===7?'Debes a '+r.name:r.t===8?'Devuelves a '+r.name:r.t===13?`Te debe ${r.name}`:r.t===14?`Te paga ${r.name}`:r.name||types[r.t]
 
 // ---------- Pantalla ----------
 function drawHead(){
@@ -311,12 +311,12 @@ ${p.length?`<section class="pend" style="margin:0 0 16px"><div class="heading" s
 <section class="detail"><h2>Tu negocio</h2><button data-nav="1">${icon('layers',18)}Stock actual<b>${sum(c.stock,p=>left(rows,p))} uds.</b></button><small>El beneficio incluye las aportaciones. El dinero prestado no cuenta. Tus saldos están en el icono de la cartera.</small><button id="sync" style="border-top:1px solid var(--l3)">${icon('refresh',18)}Sincronización<b id="syncstate"></b></button><div class="copy" style="justify-content:start"><button class="link" id="export">Guardar copia</button><button class="link" id="import">Recuperar copia</button></div></section></div>`
 }
 function entry(g){
-  const r=g[0], v=sum(g), k=r.t===0?kids(r.id).length:0, s=r.t===5||r.t===6?'':SIGN[r.t]>0?'+':'−'
+  const r=g[0], v=sum(g), k=r.t===0?kids(r.id).length:0, s=r.t===5||r.t===6||(r.t>6&&!r.o.pago)?'':SIGN[r.t]>0?'+':'−'
   return `<div class="row"><button data-open="${esc(r.id)}">${badge(r.t)}<div>${esc(label(g))}<small>${g.length>1?'Venta de '+g.length+' uds.':types[r.t]+(r.n>1?' × '+r.n:'')}${k?` · ${k} ${k===1?'subartículo':'subartículos'}`:''} · ${day(r.date)}</small></div><b class="${s==='+'?'up':''}">${(hide?'':s)+amount(v)}</b></button></div>`
 }
 function historyPage(){
   const ms=[...new Set(entries().map(g=>g[0].date.slice(0,7)))];if(hmonth&&!ms.includes(hmonth))ms.unshift(hmonth)
-  return `<section class="records"><div class="tools wrapit"><label>${icon('search',17)}<input id="q" placeholder="Buscar" aria-label="Buscar" value="${esc(query)}"></label><select id="filter" aria-label="Tipo de movimiento"><option value="-1">Todos</option>${[0,1,2,4,5,3,7,8].filter(i=>i!==3||rows.some(r=>r.t===3)).map(i=>`<option value="${i}"${filter===i?' selected':''}>${types[i]}</option>`).join('')}</select><select id="hmonth" aria-label="Mes"><option value="">Siempre</option>${ms.map(m=>`<option value="${m}"${hmonth===m?' selected':''}>${cap(monthTitle(m))}</option>`).join('')}</select></div><div id="list"></div></section>`
+  return `<section class="records"><div class="tools wrapit"><label>${icon('search',17)}<input id="q" placeholder="Buscar" aria-label="Buscar" value="${esc(query)}"></label><select id="filter" aria-label="Tipo de movimiento"><option value="-1">Todos</option>${[0,1,2,4,5,3,7,8,13,14].filter(i=>i!==3||rows.some(r=>r.t===3)).map(i=>`<option value="${i}"${filter===i?' selected':''}>${types[i]}</option>`).join('')}</select><select id="hmonth" aria-label="Mes"><option value="">Siempre</option>${ms.map(m=>`<option value="${m}"${hmonth===m?' selected':''}>${cap(monthTitle(m))}</option>`).join('')}</select></div><div id="list"></div></section>`
 }
 function renderHistory(){
   const q=query.toLowerCase(), l=entries().filter(g=>(filter<0||g[0].t===filter)&&g[0].date.startsWith(hmonth)&&(label(g)+(g[0].t?'':kids(g[0].id).map(k=>k.name).join(' '))).toLowerCase().includes(q))
@@ -381,14 +381,14 @@ ${block([now,by[now]||[]],'Este mes')}${Object.entries(by).filter(([m])=>m!==now
 
 // ---------- Mi dinero ----------
 function walletPage(){
-  const w=wallet(), P=[...Object.entries(ACC).map(([k,a])=>[k,k==='wal'?'Saldo de Wallapop':a[0],a[1],w[k]]),['stock','Stock, a lo que te costó','#6f9bff',w.stock]], pos=sum(P,x=>Math.max(0,x[3]))||1
+  const w=wallet(), P=[...Object.entries(ACC).map(([k,a])=>[k,k==='wal'?'Saldo de Wallapop':a[0],a[1],w[k]]),['stock','Stock, a lo que te costó','#6f9bff',w.stock],...(w.lent?[['lent','Me deben','#e0609a',w.lent]]:[])], pos=sum(P,x=>Math.max(0,x[3]))||1
   const L=rows.filter(r=>Object.values(effect(r)).some(Boolean)||r.t===6).sort(newest)
   const move=r=>{const e=effect(r), v=sum(Object.values(e),x=>x), g=r.o.lote?rows.filter(x=>x.o.lote===r.o.lote).sort(newest):[r];return `<div class="row"><button data-open="${esc(r.id)}">${badge(r.t)}<div>${esc(label(g))}<small>${day(r.date)} · ${r.t===5?'traspaso':Object.keys(ACC).filter(k=>e[k]).map(k=>ACC[k][0]).join(', ')||types[r.t]}</small></div><b>${r.t===5?amount(r.a):(hide?'':v>0?'+':v<0?'−':'')+amount(Math.abs(v))}</b></button></div>`}
   return `${w.set?'':`<section class="pend" style="margin-bottom:16px"><h2>Pon tus saldos de ahora</h2><p class="hint" style="margin-bottom:14px">Escribe cuánto tienes en Revolut, en Wallapop y en efectivo. Lo que ya estaba apuntado no resta ni suma: se cuenta desde aquí.</p><button class="primary" data-do="balances">Poner mis saldos</button></section>`}
-<section class="hero"><div class="line">${icon('wallet',21)}Total${eye()}</div><div class="big" style="margin-bottom:${w.debt?6:0}px">${amount(w.total)}</div>${w.debt?`<div style="font-size:14px;">Sin contar ${amount(w.debt)} que te han prestado</div>`:''}</section>
-<section><div class="bar5" aria-hidden="true">${P.filter(x=>x[3]>0).map(x=>`<i style="background:${x[2]};flex:${x[3]/pos} 1 0"></i>`).join('')}</div>${P.map(([k,x,c,v])=>`<div class="acc"><i style="background:${c}"></i><span>${x}</span><b class="${v<0?'neg':''}">${amount(v)}</b>${k==='stock'?`<button class="icb" data-nav="1" aria-label="Ver stock">${icon('right',18)}</button>`:`<button class="icb" data-do="balances" aria-label="Corregir saldo de ${x}">${icon('pencil',18)}</button>`}</div>`).join('')}${w.debt?`<div class="acc"><i style="border:3px solid #bf334c"></i><span>Prestado, no es tuyo</span><b class="neg">${hide?'':'−'}${amount(w.debt)}</b><span class="icb"></span></div>`:''}</section>
-<div class="btns three gap"><button class="soft" data-do="move">${icon('arrow-left-right',17)}Mover dinero</button><button class="soft" data-do="loan">${icon('user',17)}Me prestan</button></div>
-${w.owe.length?`<section class="records"><h2>Dinero prestado</h2>${w.owe.map(o=>`<div class="row act"><button data-pay-back="${esc(o.name)}">${badge(7)}<div>${esc(o.name)}<small>Te queda por devolver</small></div><b>${amount(o.v)}</b></button><button class="soft" data-pay-back="${esc(o.name)}">Devolver</button></div>`).join('')}</section>`:''}
+<section class="hero"><div class="line">${icon('wallet',21)}Total${eye()}</div><div class="big" style="margin-bottom:${w.debt||w.lent?6:0}px">${amount(w.total)}</div>${w.debt||w.lent?`<div style="font-size:14px;">${cap([w.debt?`restando ${amount(w.debt)} que debes`:'',w.lent?`contando ${amount(w.lent)} que te deben`:''].filter(Boolean).join(' y '))}</div>`:''}</section>
+<section><div class="bar5" aria-hidden="true">${P.filter(x=>x[3]>0).map(x=>`<i style="background:${x[2]};flex:${x[3]/pos} 1 0"></i>`).join('')}</div>${P.map(([k,x,c,v])=>`<div class="acc"><i style="background:${c}"></i><span>${x}</span><b class="${v<0?'neg':''}">${amount(v)}</b>${k==='stock'?`<button class="icb" data-nav="1" aria-label="Ver stock">${icon('right',18)}</button>`:k==='lent'?'<span class="icb"></span>':`<button class="icb" data-do="balances" aria-label="Corregir saldo de ${x}">${icon('pencil',18)}</button>`}</div>`).join('')}${w.debt?`<div class="acc"><i style="border:3px solid #bf334c"></i><span>Debo</span><b class="neg">${hide?'':'−'}${amount(w.debt)}</b><span class="icb"></span></div>`:''}</section>
+<div class="btns gap"><button class="soft" data-do="move" style="flex:1">${icon('arrow-left-right',17)}Mover dinero</button></div>
+<section class="records"><h2>Deudas</h2>${[[w.owe,8,'Debo a','Devolver'],[w.due,14,'Me debe','Cobrar']].map(([l,t,x,b])=>l.map(o=>`<div class="row act"><button data-pay-back="${esc(o.name)}" data-t="${t}"><div>${x} ${esc(o.name)}:</div><b class="${t===8?'neg':'up'}">${amount(o.v)}</b></button><button class="soft" data-pay-back="${esc(o.name)}" data-t="${t}">${b}</button></div>`).join('')).join('')||'<p class="muted" style="margin:8px 0 12px">Ni debes ni te deben nada.</p>'}<div class="btns three" style="margin-top:10px"><button class="soft" data-do="loan">${icon('plus',17)}Debo a…</button><button class="soft" data-do="lend">${icon('plus',17)}Me debe…</button></div></section>
 <section class="records"><div class="heading"><h2>Anotaciones</h2><button class="link" data-do="memo" style="min-height:44px">Añadir</button></div>${rows.filter(r=>r.t===12).sort(newest).map(r=>`<button class="memo" data-open="${esc(r.id)}"><span>${esc(r.o.texto)}</span><small>${day(r.date)}</small></button>`).join('')||'<p class="muted">Apunta aquí lo que quieras recordar de tu dinero.</p>'}</section>
 <section class="records" style="margin-bottom:30px"><h2>Entradas y salidas</h2>${L.slice(0,shown).map(move).join('')||'<p class="muted" style="margin-top:10px">Aquí verás cada euro que entra y sale desde que pongas tus saldos.</p>'}${L.length>shown?'<button class="link" data-do="older" style="min-height:44px">Ver más</button>':''}</section>`
 }
@@ -431,7 +431,11 @@ async function save(put,{del=[],was=[],photos={}}={}){
     if(!p)no('Este artículo tiene una venta que acaba de llegar de otro dispositivo. Vuelve a abrirlo.')
     if(left(next,p)<0||p.date>s.date)no('Revisa el stock y la fecha de compra: no puedes vender más unidades de las que hay ni antes de comprarlas.')
   }
-  if(put.some(r=>r.t===7||r.t===8)||was.some(r=>r.t===7||r.t===8))for(const o of wallet(next).owe)if(o.v<0)no(`Has devuelto a ${o.name} más de lo que te prestó. Revisa el importe.`)
+  if([...put,...was].some(r=>[7,8,13,14].includes(r.t))){
+    const w=wallet(next)
+    for(const o of w.owe)if(o.v<0)no(`Has devuelto a ${o.name} más de lo que le debías. Revisa el importe.`)
+    for(const o of w.due)if(o.v<0)no(`${o.name} te ha pagado más de lo que te debía. Revisa el importe.`)
+  }
   const raw=read(), old=new Map(raw.map(r=>[r.id,r])), t=Date.now()
   write([...put.map(({was,...r})=>({...r,m:Math.max(t,(old.get(r.id)?.m||0)+1)})),...raw.filter(r=>!ids.has(r.id)&&!del.includes(r.id))])
   for(const id of del)bury([id],old.get(id)?.m)
@@ -439,11 +443,11 @@ async function save(put,{del=[],was=[],photos={}}={}){
 }
 
 // Cómo se paga / dónde entra
-const PAYQ={0:'¿Cómo lo pagaste?',1:'¿Dónde entra el dinero?',2:'¿Cómo lo pagaste?',3:'¿De dónde sale?',4:'¿Dónde entra el dinero?',7:'¿Dónde entra?',8:'¿De dónde sale?',9:'¿De dónde se paga?'}
+const PAYQ={0:'¿Cómo lo pagaste?',1:'¿Dónde entra el dinero?',2:'¿Cómo lo pagaste?',3:'¿De dónde sale?',4:'¿Dónde entra el dinero?',7:'¿Dónde entra?',8:'¿De dónde sale?',13:'¿De dónde salió?',14:'¿Dónde entra?',9:'¿De dónde se paga?'}
 function payState(r,isNew){const p=r?.o.pago, k=Object.keys(p||{});return {mode:isNew?'':k.length>1?'rep':k[0]||'no',rep:Object.fromEntries(Object.keys(ACC).map(a=>[a,k.length>1?text(p[a]||0):'']))}}
 function payHtml(){
   const p=edit.pay, t=edit.t, o=[...Object.entries(ACC).map(([k,a])=>[k,a[0]]),...(t===9||edit.kind==='rec'?[]:[['rep','Repartido']]),['no','No tocar saldos']]
-  return `<fieldset><legend>${edit.kind==='rec'?PAYQ[9]:PAYQ[t]}</legend><div class="ops">${o.map(([k,l])=>`<button type="button" data-pay="${k}" aria-pressed="${p.mode===k}">${l}</button>`).join('')}</div>${p.mode==='rep'?`<div class="trio">${Object.entries(ACC).map(([k,a])=>`<label>${a[0]}<input inputmode="decimal" autocomplete="off" data-rep="${k}" placeholder="0" value="${esc(p.rep[k])}"></label>`).join('')}</div><p class="hint" id="rest"></p>`:p.mode==='no'?`<p class="hint">${t===7?'Úsalo si ese dinero ya está dentro de tus saldos.':edit.id&&t<5?'Este movimiento no toca tu cartera. Si eliges un sitio, ajustará ese saldo.':'Úsalo si ya lo tenías contado en tus saldos.'}</p>`:''}</fieldset>`
+  return `<fieldset><legend>${edit.kind==='rec'?PAYQ[9]:PAYQ[t]}</legend><div class="ops">${o.map(([k,l])=>`<button type="button" data-pay="${k}" aria-pressed="${p.mode===k}">${l}</button>`).join('')}</div>${p.mode==='rep'?`<div class="trio">${Object.entries(ACC).map(([k,a])=>`<label>${a[0]}<input inputmode="decimal" autocomplete="off" data-rep="${k}" placeholder="0" value="${esc(p.rep[k])}"></label>`).join('')}</div><p class="hint" id="rest"></p>`:p.mode==='no'?`<p class="hint">${t===7?'Úsalo si ese dinero no ha entrado en tus saldos o ya lo tenías contado.':t===13?'Úsalo si no ha salido de tus saldos, por ejemplo si te deben una venta.':edit.id&&t<5?'Este movimiento no toca tu cartera. Si eliges un sitio, ajustará ese saldo.':'Úsalo si ya lo tenías contado en tus saldos.'}</p>`:''}</fieldset>`
 }
 function drawPay(){if($('pay')){$('pay').innerHTML=payHtml();drawRest()}}
 const total=()=>{const a=cents(edit?.price);return isNaN(a)?0:a*([0,1].includes(edit.t)?edit.n||0:1)}
@@ -473,7 +477,7 @@ function open(id){
   if(r.t===1&&r.o.lote)return lotForm(r.o.lote)
   if(r.t===5)return moveForm(r)
   if(r.t===6)return fixForm(r)
-  if(r.t===7||r.t===8)return loanForm(r.t,r)
+  if([7,8,13,14].includes(r.t))return loanForm(r.t,r)
   if(r.t===9)return recForm(r)
   if(r.t===12)return memoForm(r)
   edit={...r,o:{...r.o},f:[...r.f],was:r,price:text(r.a),ask:text(r.o.precio),fresh:{},pay:payState(r),subs:[]};form()
@@ -610,12 +614,13 @@ function moveForm(r){
   },'Guardar traspaso',r?erase('Eliminar','¿Seguro? El dinero volverá a donde estaba'):'')
 }
 function loanForm(t,r,who=''){
-  const owe=wallet().owe.find(o=>o.name===who)
+  const TX={7:['Debo dinero','Se resta de tu total. No cuenta como gasto ni como beneficio.','¿A quién se lo debes?'],8:['Devolver dinero','','¿A quién?'],13:['Me deben dinero','Sigue siendo tuyo: cuenta en tu total. No es gasto ni beneficio.','¿Quién te lo debe?'],14:['Me han pagado','','¿Quién te ha pagado?']}[t]
+  const owe=wallet()[t<9?'owe':'due'].find(o=>o.name===who)
   edit={t,id:r?.id||'',was:r,o:{...r?.o},n:1,name:r?.name||who,price:r?text(r.a):owe?text(owe.v):'',date:r?.date||today(),pay:payState(r,!r)}
-  modal(r?t===7?'Editar préstamo':'Editar devolución':t===7?'Me prestan dinero':'Devolver dinero',`${t===7?'<p class="muted">Lo tienes para usarlo, pero no cuenta como tuyo ni como beneficio.</p>':''}<label>${t===7?'¿Quién te lo deja?':'¿A quién?'}<input id="f-name" maxlength="60" autocomplete="off" placeholder="Ej. Mi hermano" value="${esc(edit.name)}"></label><label>Importe (€)<input id="f-a" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(edit.price)}"></label><div id="pay"></div><label>Fecha<input id="f-date" type="date" max="${today()}" value="${edit.date}"></label>`,async()=>{
+  modal(r?'Editar: '+types[t].toLowerCase():TX[0],`${TX[1]?`<p class="muted">${TX[1]}</p>`:''}<label>${TX[2]}<input id="f-name" maxlength="60" autocomplete="off" placeholder="Ej. Mi hermano" value="${esc(edit.name)}"></label><label>Importe (€)<input id="f-a" inputmode="decimal" autocomplete="off" placeholder="0,00" value="${esc(edit.price)}"></label><div id="pay"></div><label>Fecha<input id="f-date" type="date" max="${today()}" value="${edit.date}"></label>`,async()=>{
     const e=edit, name=e.name.trim(), a=amountOf(e.price);if(!name)no('Escribe el nombre de la persona');if(!e.date||e.date>today())no('Revisa la fecha')
     await save([{...(r||fresh({t})),name,date:e.date,a,o:withPay(e.o,a)}],{was:r?[r]:[]})
-  },t===7?'Guardar préstamo':'Guardar devolución',r?erase('Eliminar','¿Seguro? Toca otra vez para eliminar'):'')
+  },'Guardar',r?erase('Eliminar','¿Seguro? Toca otra vez para eliminar'):'')
   drawPay()
 }
 
@@ -691,7 +696,7 @@ function profile(){
 }
 
 // ---------- Eventos ----------
-const DO={menu,memo:()=>memoForm(),move:()=>moveForm(),loan:()=>loanForm(7),balances,pause:()=>run(pause),skip:()=>run(edit.skip),older:()=>{shown+=30;render()},
+const DO={menu,memo:()=>memoForm(),move:()=>moveForm(),loan:()=>loanForm(7),lend:()=>loanForm(13),balances,pause:()=>run(pause),skip:()=>run(edit.skip),older:()=>{shown+=30;render()},
   pick:()=>{sel=new Set();render()},unpick:()=>{sel=null;render()},lot:()=>lotForm(),
   newrec:()=>{add(2);edit.kind='rec';form()},sub:()=>{edit.subs.push({name:'',ask:''});drawSubs();$('subs').querySelectorAll('[data-k=name]')[edit.subs.length-1].focus()},
   face:()=>{picFor={me:true};$('photo').click()},frame:()=>{const id=get('perfil')?.f[0];if(pics[id])frameForm(pics[id],id)},noface:()=>run(async()=>{const p=get('perfil');if(p)await save([{...p,f:[]}],{was:[p]})})}
@@ -710,7 +715,7 @@ document.addEventListener('click',ev=>{
   else if(d.note!==undefined)noteForm(d.note)
   else if(d.again!==undefined)repeatForm(d.again)
   else if(d.confirm!==undefined)confirmForm(d.confirm,d.m)
-  else if(d.payBack!==undefined)loanForm(8,null,d.payBack)
+  else if(d.payBack!==undefined)loanForm(+d.t,null,d.payBack)
   else if(d.pay!==undefined){edit.pay.mode=d.pay;drawPay()}
   else if(d.kind){edit.kind=d.kind;if(d.kind==='one'&&edit.date>today())edit.date=today();if(edit.pay.mode==='rep')edit.pay.mode='';form()}
   else if(d.mode){edit.modo=d.mode;if($('mode'))$('mode').innerHTML=modeHtml();else form()}
