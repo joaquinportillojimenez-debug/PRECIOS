@@ -24,6 +24,8 @@ const tema={
   alternar(){const t=Date.now(),o=!this.oscuro;try{if(o===this.noche(t))localStorage.removeItem('vuelta.tema');else localStorage.setItem('vuelta.tema',JSON.stringify({oscuro:o,hasta:this.cambio(t)}))}catch{}this.poner()}
 }
 tema.poner()
+// El iPad se presenta como un Mac con pantalla táctil
+if(/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1))document.documentElement.classList.add('ipad')
 </script>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="ANBU">
@@ -124,6 +126,15 @@ fieldset{border:0;margin:0;padding:0;min-width:0}legend{font-size:14px;font-weig
 nav .plus span{color:var(--uva)}.selbar{background:var(--uva)}.selbar .go{background:#2bff4f;color:var(--uva)}.weeks i,.act3.l1 rect:nth-child(-n+1),.act3.l2 rect:nth-child(-n+2),.act3.l3 rect{background:var(--dato);fill:var(--dato)}.weeks i.z{background:var(--mute)}
 .row b.up{color:var(--green3)}
 @media(max-width:360px){.round{width:38px}.wrap.bar strong{font-size:20px}}
+/* Solo iPad: menú abajo y cabecera fija y opaca, para que el contenido no pase difuminado por debajo de la hora */
+@media(min-width:701px){
+.ipad header{position:sticky;top:0;z-index:3;background:var(--card)}
+.ipad nav{position:fixed;left:0;right:0;bottom:0;margin:0;justify-content:center;align-items:center;gap:14px;background:var(--card);border-top:1px solid var(--l4);padding:8px 16px max(env(safe-area-inset-bottom),9px)}
+.ipad nav button{flex:0 1 128px;flex-direction:column;gap:5px;font-size:13px;padding:8px 4px}
+.ipad nav .plus{padding:0}.ipad nav .plus span{width:54px;height:54px}
+.ipad main{padding-bottom:calc(120px + env(safe-area-inset-bottom))!important}.ipad main.picking{padding-bottom:210px!important}
+.ipad .selbar{bottom:calc(96px + env(safe-area-inset-bottom))}
+}
 </style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
 <symbol id="i-layout-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1" /> <rect width="7" height="7" x="14" y="3" rx="1" /> <rect width="7" height="7" x="14" y="14" rx="1" /> <rect width="7" height="7" x="3" y="14" rx="1" /></symbol>
